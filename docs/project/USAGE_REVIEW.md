@@ -14,7 +14,7 @@ The output is:
 3. issues or pull requests for the improvements the maintainer agrees to;
 4. a development log entry.
 
-Agents can follow the `usage-review` skill in `.claude/skills/`, which follows this page.
+Agents can follow the `usage-review` skill in `.agents/skills/` (also linked as `.claude/skills/`), which follows this page.
 
 ## 1. Collect
 

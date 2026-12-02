@@ -8,8 +8,8 @@ universal application support. See [compatibility](COMPATIBILITY.md) and
 ## Checks
 
 ```sh
-uv run ruff check src scripts tests
-uv run ruff format --check src scripts tests
+uv run ruff check src scripts tests benchmarks
+uv run ruff format --check src scripts tests benchmarks
 uv run python -m unittest discover -s tests -v
 # Optional: opens and tears down a visible test desktop.
 DESKTOP_TEST_VISIBLE=1 uv run python -m unittest discover -s tests -v

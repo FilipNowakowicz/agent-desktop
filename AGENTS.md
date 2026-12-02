@@ -33,6 +33,30 @@
 - Test lifecycle, actual input receipt, screenshots, cleanup and failure behavior
   as appropriate. Distinguish experimental proof from production reliability.
 
+## Commands
+
+The same checks the PR `Lint` workflow runs (details in `docs/VALIDATION.md`):
+
+```sh
+uv sync --managed-python --locked
+uv run ruff check src scripts tests benchmarks
+uv run ruff format --check src scripts tests benchmarks
+uv run python -m unittest discover -s tests          # a few minutes
+uv run python -m unittest tests.test_mcp -v          # one module (from repo root)
+```
+
+- Run Python as `uv run python`, not bare `python3` (which lacks the project
+  environment).
+- To wait for CI, use `gh pr checks --watch`, not sleep loops.
+- `docs/project/DEVELOPMENT_LOG.md` is long: read only the newest entries
+  (at the top), e.g. the first 150 lines.
+- A `git commit` by Claude Code or Codex first runs the two ruff commands above
+  (`.claude/hooks/lint-before-commit.sh`) and is refused if they fail.
+
+Desktop tests skip when `labwc`, `grim` or `foot` are missing; a unit-only pass
+is not a desktop validation. `CLAUDE.md` imports this file; shared skills live in
+`.agents/skills/` (linked as `.claude/skills/`).
+
 ## Documentation and collaboration
 
 - Keep `README.md` focused on installation, a first session and navigation.

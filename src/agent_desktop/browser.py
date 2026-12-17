@@ -266,23 +266,53 @@ DOM_QUIET = """() => {
 }"""
 
 
+# Firefox allows one BiDi session. After a dropped connection it keeps the old
+# one until it notices the socket closed, which a busy Firefox can take seconds to do.
+SESSION_HELD = "Maximum number of active sessions"
+
+
+class SessionHeld(BrowserError):
+    """Firefox still holds an earlier BiDi session and refuses a new one."""
+
+
 class Browser:
     """One BiDi session with a Firefox instance."""
 
-    def __init__(self, url, timeout=10):
-        self.socket = connect(
-            url.rstrip("/") + "/session", open_timeout=timeout, max_size=2**24
-        )
-        self.next_id = 0
-        # Requests in flight, {id: (context, started)}, and each context's last
-        # network event, both in wall-clock seconds from the events' timestamps.
-        self.requests = {}
-        self.network_at = {}
-        try:
-            self.command("session.new", {"capabilities": {}})
-        except Exception:
-            self.socket.close()
-            raise
+    def __init__(self, url, timeout=10, held_wait=10):
+        deadline = time.monotonic() + held_wait
+        while True:
+            # No keepalive pings: every command has its own timeout, and a
+            # Firefox busy with a heavy page can miss a ping's 20 s deadline,
+            # which would drop a connection that was still working.
+            self.socket = connect(
+                url.rstrip("/") + "/session",
+                open_timeout=timeout,
+                max_size=2**24,
+                ping_interval=None,
+            )
+            self.next_id = 0
+            # Requests in flight, {id: (context, started)}, and each context's
+            # last network event, in wall-clock seconds from the events' timestamps.
+            self.requests = {}
+            self.network_at = {}
+            try:
+                self.command("session.new", {"capabilities": {}})
+                break
+            except BrowserError as error:
+                self.socket.close()
+                if SESSION_HELD not in str(error):
+                    raise
+                if time.monotonic() >= deadline:
+                    raise SessionHeld(
+                        "Firefox still holds an earlier browser connection "
+                        f'({error}). Call desktop_browser action "start" to '
+                        "restart this session's Firefox (its open tabs close), or "
+                        "destroy the session and create a new one"
+                    ) from None
+                time.sleep(0.5)
+            except Exception:
+                self.socket.close()
+                raise
         try:
             # From the start, so a page's first requests are known to be open.
             self.command("session.subscribe", {"events": SETTLE_EVENTS})

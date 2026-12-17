@@ -5,6 +5,31 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-17 — Recover the browser after a lost BiDi connection
+
+From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):
+three sessions lost their browser bridge to `keepalive ping timeout`, and every
+later call failed with `session not created: Maximum number of active sessions`.
+The websockets client pinged every 20 s and dropped a connection that a busy
+Firefox didn't answer in time. Firefox allows one BiDi session, and it kept the
+old one until it noticed the closed socket.
+
+- `browser.Browser` no longer sends keepalive pings (`ping_interval=None`). Every
+  command already has its own timeout.
+- When `session.new` is refused as held, it retries for up to 10 s. After that it
+  raises `SessionHeld`, which tells the agent to call `start` or recreate the session.
+- `start` in a private session quits the session's own Firefox that holds the old
+  connection, launches a new one and says `restarted` in the reply. A host session
+  never restarts the person's Firefox.
+
+Validation: `ruff check` and `ruff format --check`. With the
+labwc/foot/grim/wtype/wlrctl/dbus/at-spi2-core nix shell, `unittest discover -s
+tests -p test_browser.py`: 18 tests, all passed after a fix to the new test's
+expected exception class; then the two new tests again, OK. One test holds Firefox's
+session from a second client, which lets go after 2 s, and `tabs` then works. The
+other holds it until `start`, which restarts Firefox and leaves one running.
+The full desktop suite on the build worker: 551 tests in 781 s, OK (38 skipped).
+
 ## 2026-12-17 — Warn about keyboard extensions in the person's Firefox
 
 In a host session after the 2026-12-17 usage review, the person's Firefox had no

@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -12,8 +13,9 @@ from unittest import mock
 
 from test_runtime import wait_for
 
+from agent_desktop import browser as bidi
 from agent_desktop import core, mcp_server
-from agent_desktop.worker import owned_processes
+from agent_desktop.worker import BIDI_LISTENING, owned_processes
 
 PAGE = """<!doctype html><meta charset="utf-8"><title>Bridge form</title>
 <h1>Order</h1>
@@ -400,6 +402,45 @@ class BrowserTests(unittest.TestCase):
         started = self.browser("start")
         self.assertEqual(started["tabs"][0]["url"], self.page.as_uri())
         self.assertEqual(len(core.request(self.session, "status")["applications"]), 1)
+
+    def launch_bridged_firefox(self):
+        launched = core.request(
+            self.session,
+            "launch",
+            argv=["firefox", "--remote-debugging-port=0", self.page.as_uri()],
+        )
+        log = Path(launched["logs"])
+        wait_for(lambda: BIDI_LISTENING.search(log.read_text()), timeout=30)
+        return BIDI_LISTENING.search(log.read_text()).group(1)
+
+    def test_reconnects_once_firefox_lets_go_of_an_old_connection(self):
+        # Another client holds Firefox's only BiDi session, as a dropped
+        # connection does until Firefox notices; it lets go after 2 s.
+        holder = bidi.Browser(self.launch_bridged_firefox())
+        threading.Timer(2, holder.close).start()
+        tabs = self.browser("tabs")
+        self.assertEqual(tabs["tabs"][0]["url"], self.page.as_uri())
+
+    def test_start_restarts_a_firefox_that_holds_an_old_connection(self):
+        holder = bidi.Browser(self.launch_bridged_firefox())
+        try:
+            with self.assertRaisesRegex(core.DesktopError, 'action "start"'):
+                self.browser("tabs")
+            started = self.browser("start", url=self.page.as_uri())
+            self.assertIn("restarted", started)
+            self.assertEqual(self.browser("tabs")["tabs"][0]["url"], self.page.as_uri())
+            self.assertEqual(
+                len(
+                    [
+                        a
+                        for a in core.request(self.session, "status")["applications"]
+                        if a["exit_code"] is None
+                    ]
+                ),
+                1,
+            )
+        finally:
+            holder.socket.close()
 
     def test_find_and_wait_hide_a_generated_token(self):
         # The 2026-11-20 field report: a find over a token dialog returned the

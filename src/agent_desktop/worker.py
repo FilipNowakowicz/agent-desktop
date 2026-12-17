@@ -909,6 +909,7 @@ class Worker:
         self.effects = None
         self.keysyms = None
         self.browser = None  # (BiDi connection, Firefox pid) once started
+        self.restarted_browser = False
         self.screenshot_at = 0.0  # monotonic start of the latest screenshot
         self.agent_tabs = set()  # host: Firefox tabs the agent opened
         self.stop = False
@@ -1557,7 +1558,16 @@ class Worker:
 
         if self.browser and self.browser[1]() is None:
             return self.browser[0]
-        if self.attach_browser():
+        try:
+            attached = self.attach_browser()
+        except browser.SessionHeld:
+            # Only this session's own Firefox, never the person's.
+            if self.info["mode"] == "host":
+                raise
+            self.stop_held_firefox()
+            self.restarted_browser = True
+            attached = False
+        if attached:
             if url:
                 self.browser[0].command(
                     "browsingContext.navigate",
@@ -1588,6 +1598,18 @@ class Worker:
             time.sleep(0.2)
         self.browser = (browser.Browser(found.group(1)), process.poll)
         return self.browser[0]
+
+    def stop_held_firefox(self):
+        """Quit this session's Firefox whose BiDi port refuses a new session,
+        so start_browser can launch a fresh one."""
+        for app, process in list(self.apps.items()):
+            log = self.root / f"app-{app}.log"
+            if (
+                process.poll() is None
+                and log.exists()
+                and BIDI_LISTENING.search(log.read_text(errors="replace"))
+            ):
+                self.stop_firefox(process)
 
     def attach_browser(self):
         """Connect to a Firefox launched in this session with
@@ -1655,12 +1677,19 @@ class Worker:
             if action == "start":
                 limit = settle_limit(request) if request.get("url") else 0
                 mutation_started = True
+                self.restarted_browser = False
                 bridge = self.start_browser(
                     request.get("url"), request.get("controller")
                 )
                 bridge.deadline = request.get("deadline")
+                started = {"started": True, "delivered": True}
+                if self.restarted_browser:
+                    started["restarted"] = (
+                        "Firefox held an earlier browser connection, so it was "
+                        "restarted; tabs that were open are closed"
+                    )
                 return self.browser_observed(
-                    {"started": True, "delivered": True},
+                    started,
                     lambda: {
                         **(
                             bridge.settle(

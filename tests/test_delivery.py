@@ -20,6 +20,7 @@ class DeliveryTests(unittest.TestCase):
         bridge = mock.Mock()
         bridge.target.return_value = "context"
         bridge.element.return_value = ({}, {"name": "Submit"})
+        bridge.click_point.side_effect = lambda context, element: (element, False)
         bridge.find.return_value = {"count": 1, "items": []}
         bridge.challenge.return_value = {}
         worker.browser = (bridge, lambda: None)

@@ -454,6 +454,23 @@ class BrowserTests(unittest.TestCase):
         with self.assertRaisesRegex(core.DesktopError, "needs dy"):
             core.request(self.session, "scroll", x=10, y=10)
 
+    def test_an_off_screen_checkbox_is_clicked_through_its_label(self):
+        page = self.root / "hidden.html"
+        page.write_text(
+            '<!doctype html><meta charset="utf-8"><title>Hidden</title>'
+            '<p><label for="hid">Notify me</label>'
+            '<input id="hid" type="checkbox" style="position:absolute;left:-5000px">'
+            '<input id="lost" type="checkbox" style="position:absolute;left:-5000px">'
+        )
+        self.browser("start", url=page.as_uri())
+        clicked = self.browser("click", selector="#hid")
+        self.assertIn("via_label", clicked)
+        self.assertTrue(clicked["toggle"]["changed"])
+        with self.assertRaisesRegex(core.DesktopError, "off-screen.*nothing was"):
+            self.browser("click", selector="#lost")
+        state = self.browser("find", selector="#lost")["items"][0]
+        self.assertFalse(state.get("checked"))
+
     def test_find_and_wait_hide_a_generated_token(self):
         # The 2026-11-20 field report: a find over a token dialog returned the
         # token. Its text is hidden, the dialog names the cover of a refused

@@ -1,9 +1,34 @@
 # Development log
 
-Entries are newest first. This file holds November 2026. Earlier months are kept
+Entries are newest first. This file holds November and December 2026. Earlier months are kept
 verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
+
+## 2026-12-17 — Usage review, 2026-11-25 to 12-17
+
+Field report: [trials/2026-12-17-mail-dashboards-and-consoles.md](../trials/2026-12-17-mail-dashboards-and-consoles.md).
+`scripts/usage_review.py --since 2026-11-25` found 776 calls in 25 transcripts;
+`agent-desktop activity --days 22` found 81 sessions and 1,092 worker operations.
+9 calls were excluded: 6 already reported, and 3 scripted host-prompt checks from #225.
+The report covers 767 calls in 21 transcripts. `USE_CASES.md` gains two rows
+(reading the person's own mail, previewing a dashboard during design) and is
+reviewed through 2026-12-17.
+
+Main findings, checked against the code at `74fcbd1`:
+
+- A BiDi keepalive timeout (3 times) leaves the browser unusable: `attach_browser`
+  reconnects to the same Firefox, whose old BiDi session is still open, and
+  `session.new` is refused with "Maximum number of active sessions".
+- `find` doesn't reach iframes. A cloud portal's forms took about 40 coordinate calls.
+- A `scroll` step with unknown keys (`direction`, `amount`) is a silent no-op.
+- With both `selector` and `text`, `FIND` ignores `text`.
+- An agent waited for a login handoff without showing the take command, and didn't
+  suggest an import first. It also signed a saved console login out by mistake.
+- Fixed waits in browser batches fell to 40% (76% last time). All of the last
+  report's suggestions have landed.
+
+No code was changed and no tests were run.
 
 ## 2026-11-27 — F2 matched trials and kills during agent runs (X2)
 

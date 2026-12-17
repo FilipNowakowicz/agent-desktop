@@ -862,8 +862,13 @@ def desktop_request_human(
 ) -> dict:
     """Ask the user to take control, e.g. to log in, enter a 2FA code or pass a CAPTCHA.
 
-    Do not ask the user for passwords or codes. Tell them the reason and the
-    returned take_command (paste_command for a login), then wait with desktop_control. While they have
+    Do not ask the user for passwords or codes. For a login to a site they likely
+    use in their own Firefox, first suggest importing it (agent-desktop
+    import-cookies PROFILE --site SITE) instead. After this call, end your turn
+    with a message giving the reason and the returned take_command
+    (paste_command for a login): the user doesn't see tool results, and a long
+    wait may run in the background with nothing shown. Wait with desktop_control
+    only after that message. While they have
     control, input and screenshots are refused; afterwards take a new screenshot.
     withdraw=true cancels a pending request (e.g. the user chose another way),
     keeping the session; a takeover already under way lasts until they release it.
@@ -874,7 +879,15 @@ def desktop_request_human(
     """
     if withdraw:
         return call(session, "request_human", withdraw=True)
-    return call(session, "request_human", reason=reason, login=login or None)
+    result = call(session, "request_human", reason=reason, login=login or None)
+    if isinstance(result, dict) and result.get("request"):
+        result["next"] = (
+            "Tell the user the reason and the take_command"
+            + (" (or paste_command)" if login else "")
+            + " in a message now and end your turn; they don't see this reply. "
+            "Wait with desktop_control after they answer."
+        )
+    return result
 
 
 @tool()
@@ -907,7 +920,9 @@ def desktop_control(session: str, wait_seconds: int = 0) -> dict:
     which client holds the controller lease.
 
     With wait_seconds (up to 600), wait until the user has finished and control
-    is back with the agent; call again if it is still pending.
+    is back with the agent; call again if it is still pending. Before a wait
+    for a desktop_request_human request, the user must already have its
+    take_command from your message: they don't see tool results.
     """
     return core.wait_for_agent_control(session, wait_seconds, CONTROLLER)
 

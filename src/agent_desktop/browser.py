@@ -221,6 +221,30 @@ UNCOVERED = """(e) => {
 }""".replace("READ", str(READ))
 
 
+# Runs in the page: the element itself when its centre is in the viewport after
+# scrolling, else its label (or aria-labelledby element) when that one is, else
+# null. A visually hidden input sits far off-screen; its label takes the click.
+CLICK_POINT = """(e) => {
+  const inside = (n) => {
+    n.scrollIntoView({block: "center", inline: "center"});
+    const r = n.getBoundingClientRect();
+    const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+    return x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
+  };
+  if (inside(e)) return e;
+  const labels = [...(e.labels || [])];
+  for (const id of (e.getAttribute("aria-labelledby") || "").split(/\\s+/)) {
+    const l = id && document.getElementById(id);
+    if (l) labels.push(l);
+  }
+  for (const l of labels) {
+    if (l.getClientRects().length && inside(l)) return l;
+  }
+  e.scrollIntoView({block: "center", inline: "center"});
+  return null;
+}"""
+
+
 def cover_text(cover):
     """A cover for a covered: refusal, e.g. div[role=dialog] "Remind me later …".
 
@@ -572,6 +596,21 @@ class Browser:
         if node.get("type") != "node":
             raise BrowserError("The element changed while it was looked up")
         return {"sharedId": node["sharedId"]}, found["items"][0]
+
+    def click_point(self, context, element):
+        """(element, via_label): what a click should land on. A visually hidden
+        control far off-screen is clicked through its label; without one on
+        screen, nothing is sent."""
+        node = self.call(CLICK_POINT, [element], context)
+        if node.get("type") != "node":
+            raise BrowserError(
+                "off-screen: the element stays outside the page after scrolling "
+                "(a visually hidden control) and has no visible label; nothing was "
+                "sent. Click the visible control that stands for it, e.g. by its text"
+            )
+        if node.get("sharedId") == element.get("sharedId"):
+            return element, False
+        return {"sharedId": node["sharedId"]}, True
 
     def uncovered(self, context, element):
         """Refuse, before any input, when something else would take the click.

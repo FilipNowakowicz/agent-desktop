@@ -1911,8 +1911,11 @@ class Worker:
                 if described.get("disabled"):
                     raise ValueError(f"The element is disabled: {described}")
                 toggle_before = None
+                point, via_label = element, False
+                if action == "click":
+                    point, via_label = bridge.click_point(context, element)
                 if action in ("click", "fill"):
-                    bridge.uncovered(context, element)
+                    bridge.uncovered(context, point)
                 if action == "click":
                     try:
                         toggle_before = browser.remote_value(
@@ -1922,7 +1925,7 @@ class Worker:
                         # Optional evidence: a failed read must not stop the click.
                         toggle_before = None
                     mutation_started = True
-                    bridge.click(context, element)
+                    bridge.click(context, point)
                 elif action == "fill":
                     value = request.get("value")
                     if not isinstance(value, str) or len(value) > 2000:
@@ -1947,6 +1950,11 @@ class Worker:
                     if browser.remote_value(chosen) is None:
                         raise ValueError(f"No option {option!r}: {described}")
                 result = {"element": described, "delivered": True, "context": context}
+                if via_label:
+                    result["via_label"] = (
+                        "the element is off-screen (visually hidden), so its "
+                        "label was clicked"
+                    )
 
                 def observe():
                     after = bridge.call(

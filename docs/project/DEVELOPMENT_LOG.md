@@ -5,6 +5,28 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-17 — Click hidden controls through their label; show the take command first
+
+From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):
+
+- A browser `click` on a visually hidden checkbox stopped with `move target out
+  of bounds`, marked uncertain. `Browser.click_point` now checks that the element's
+  centre is in the viewport after scrolling. If it isn't, the click goes to its
+  `<label>` or `aria-labelledby` element, and the reply says `via_label`. With no
+  visible label, the click is refused with "off-screen" before any input. The
+  toggle evidence still reads the control itself.
+- An agent called `desktop_request_human` and then waited in `desktop_control`
+  without showing the person the take command. The client moved the wait to the
+  background, and the person asked eight minutes later what to run. The
+  `desktop_request_human` reply now carries `next`: tell the person the reason and
+  the command, end the turn, and wait only after they answer. Both tool
+  descriptions say this, and `desktop_request_human` also says to suggest
+  importing the login first.
+
+Validation: `ruff check` and `ruff format --check`; `tests/test_handoff_text.py`
+(2 tests, no desktop), OK. With the runtime nix shell, `test_browser.py -k off_screen
+-k toggle -k covered` (3 tests), OK.
+
 ## 2026-12-17 — Steps refuse arguments they don't take; selector and text narrow each other
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

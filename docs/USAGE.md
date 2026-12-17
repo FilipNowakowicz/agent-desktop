@@ -297,7 +297,9 @@ hit lies inside a dialog (`dialog`, `role=dialog` or `alertdialog`,
 `aria-modal`), the dialog is named; when it is a backdrop, an open dialog
 elsewhere on the page is named after it, for example
 `covered: the element is under div.backdrop; a dialog is open: div[role=dialog]
-("Security check") "Remind me later"`. `desktop_browser` has no key action: an
+("Security check") "Remind me later"`. Elements inside an iframe are not
+reached: `find` and `wait` see only the top document, so a form a portal renders
+in a frame needs a screenshot with coordinates or `desktop_ui`. `desktop_browser` has no key action: an
 attempt with `key`, `press` or `type` is refused with a pointer to `desktop_key`,
 `fill` and `desktop_type`, and in `steps` it is refused before any step runs. Replies carry the page url and title and the element's value afterwards,
 never a password's. A click on a checkbox, radio button or switch (`role=switch`,
@@ -396,9 +398,11 @@ agent-desktop browser SESSION send --source clipboard \
 The source is the one visible element matching `selector` or `text` (a field's
 value, otherwise its text), or with `source="clipboard"` the session clipboard,
 for example after clicking the page's Copy button. Surrounding whitespace is
-removed. `to_file` creates a new 0600 file (relative paths are in the session
-home, and missing folders inside it are created 0700; `overwrite` replaces an
-existing one). `to_command` runs in the session
+removed. `to_file` creates a new 0600 file (relative and `~/` paths must stay in
+the session home, and missing folders inside it are created 0700, as are up to
+three missing levels of an absolute path without `..` inside a folder of yours
+that neither your group nor others can write to, such as an agent's scratch
+folder; `overwrite` replaces an existing one). `to_command` runs in the session
 with the value on stdin, and its output is discarded, since a command could print
 its input. The reply carries only `bytes`, `sha256`, the `exit_status` and
 `bytes_written` (how much of the value went to its stdin) for a

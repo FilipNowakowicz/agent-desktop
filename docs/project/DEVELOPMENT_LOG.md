@@ -5,6 +5,39 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-17 — Missing scratch folders are created; iframes are named as out of reach
+
+From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):
+
+- `save`, `send` and `download` refused a `to_file` in a missing folder four
+  times, each time in the agent's own scratch folder. `private_path` now also
+  creates up to three missing levels of an absolute path, all 0700, when the
+  nearest existing folder belongs to the user and others can't write to it.
+  Relative escapes (`../`), folders under a world-writable one such as `/tmp`
+  itself, and deeper paths are still refused, and the error now says what is allowed.
+- A cloud portal's forms are in iframes, which `find` doesn't search. The agent
+  needed about 40 coordinate calls. The `desktop_browser` text and USAGE.md now say
+  so. Real frame support (BiDi's per-frame browsing contexts) needs a design and
+  is left for an issue.
+
+Validation: `ruff check` and `ruff format --check`; `tests/test_field_findings.py`
+(7 tests, no desktop), OK. That includes the new cases: refused for a relative
+escape, a world-writable parent and four missing levels; created 0700 in an own
+scratch folder.
+The full desktop suite on the build worker: 550 tests in about 735 s, OK (38 skipped).
+
+A second review of this change found three holes, all fixed. A path like
+`/folder/new/../x` made the loop `chmod` the existing `/folder` to 0700. A folder
+writable by its group passed the check. And a relative path could leave the home
+when its folder already existed, which was true before this change too. Now:
+- a missing folder in a path with `..` is refused;
+- only folders this call created are `chmod`ed, and one made meanwhile by someone
+  else is used only if it is a plain folder;
+- the existing folder must not be writable by its group or others (`0o022`);
+- relative and `~/` paths must resolve inside the home, whether their folder
+  exists or not.
+`test_field_findings.py` covers each case (7 tests, OK).
+
 ## 2026-12-17 — Recover the browser after a lost BiDi connection
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

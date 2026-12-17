@@ -623,7 +623,9 @@ def desktop_browser(
     and select need exactly one visible, enabled match, otherwise nothing is
     done and the matches are listed. If a modal or overlay is on top of the
     match, click and fill fail with covered: naming it (role, label, start of
-    its text) and send nothing; deal with it first.
+    its text) and send nothing; deal with it first. Content inside an iframe
+    (some portals put their forms in one) is not reached: find shows nothing
+    there, so use a screenshot with coordinates or desktop_ui instead.
     Replies include the page url and title,
     and the element's value afterwards (never a password's). A click on a
     checkbox, radio or switch, or on its label, also returns toggle (before,

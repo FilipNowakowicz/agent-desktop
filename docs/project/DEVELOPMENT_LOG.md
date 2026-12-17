@@ -24,6 +24,7 @@ Validation: `ruff check` and `ruff format --check`; `tests/test_field_findings.p
 (7 tests, no desktop), OK. That includes the new cases: refused for a relative
 escape, a world-writable parent and four missing levels; created 0700 in an own
 scratch folder.
+The full desktop suite on the build worker: 550 tests in about 735 s, OK (38 skipped).
 
 ## 2026-12-17 — Recover the browser after a lost BiDi connection
 

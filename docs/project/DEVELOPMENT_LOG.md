@@ -26,6 +26,9 @@ From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-cons
 Validation: `ruff check` and `ruff format --check`; `tests/test_handoff_text.py`
 (2 tests, no desktop), OK. With the runtime nix shell, `test_browser.py -k off_screen
 -k toggle -k covered` (3 tests), OK.
+The full desktop suite on the build worker: 552 tests, 4 errors, all in
+`test_delivery.py`, whose mock browser lacked `click_point`. With the mock given one,
+`test_delivery.py` (22 tests) passes; the rest of the suite was OK (38 skipped).
 
 ## 2026-12-17 — Steps refuse arguments they don't take; selector and text narrow each other
 

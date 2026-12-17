@@ -1465,6 +1465,21 @@ SEQUENCE_ACTIONS = (
 )
 
 
+# Arguments each input step takes besides "action" and "expect". An unknown key
+# would otherwise be ignored, e.g. scroll {"direction": "up"} scrolling nothing.
+STEP_KEYS = {
+    "click": ("x", "y", "button"),
+    "move": ("x", "y"),
+    "drag": ("x", "y", "to_x", "to_y", "button"),
+    "scroll": ("dx", "dy", "x", "y"),
+    "type": ("text",),
+    "key": ("key", "modifiers", "repeat"),
+    "key_down": ("key",),
+    "key_up": ("key",),
+    "focus": ("window",),
+}
+
+
 def run_actions(
     session,
     actions,
@@ -1503,6 +1518,14 @@ def run_actions(
         if {"observation", "session", "controller"} & step.keys():
             raise DesktopError(
                 f"Step {index} must not set observation, session or controller"
+            )
+        allowed = STEP_KEYS.get(step["action"])
+        unknown = sorted(set(step) - {"action", "expect", *(allowed or ())})
+        if allowed is not None and unknown:
+            raise DesktopError(
+                f"Step {index}: {step['action']} does not take "
+                f"{', '.join(unknown)}; it takes {', '.join(allowed)}. "
+                "Nothing was run"
             )
         expect = step.get("expect")
         if expect is not None and (

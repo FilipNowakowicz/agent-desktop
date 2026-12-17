@@ -614,7 +614,7 @@ def desktop_browser(
     requests and DOM have been still for 0.5 s, at most timeout, default 10;
     settled says which), "close" (the current tab), "tabs", "text" (visible text of the page or
     selector), "find" (elements by CSS selector or by visible text, label or
-    placeholder; exact for the whole text; each item has its text, label, value
+    placeholder, or a selector's matches that hold the text; exact for the whole text; each item has its text, label, value
     and a unique selector), "wait" (until found, or gone, with the same items; up to
     60 s; with neither, until the page stops loading and changing, e.g. after
     a click that loads a page you have not seen yet; seconds pauses first, up

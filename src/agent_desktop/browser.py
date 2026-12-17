@@ -41,18 +41,20 @@ FIND = """
   };
   const own = (e) => fold(e.innerText !== undefined ? e.innerText : e.textContent);
   let found;
+  const wanted = fold(text);
+  const matches = (e) => {
+    const values = [own(e), label(e)];
+    if (e.type === "submit" || e.type === "button") values.push(fold(e.value));
+    return values.some((v) => exact ? v === wanted : v.includes(wanted));
+  };
   if (selector) {
     found = [...document.querySelectorAll(selector)];
+    // With text too, the selector's matches whose text or label holds it.
+    if (text) found = found.filter(matches);
   } else {
-    const wanted = fold(text);
     const candidates = document.querySelectorAll(
       "a,button,input,select,textarea,label,summary,option,[role],[onclick]," +
       "[contenteditable=''],[contenteditable=true],h1,h2,h3,h4,li,td,th,p,span,div");
-    const matches = (e) => {
-      const values = [own(e), label(e)];
-      if (e.type === "submit" || e.type === "button") values.push(fold(e.value));
-      return values.some((v) => exact ? v === wanted : v.includes(wanted));
-    };
     found = [...candidates].filter(matches);
     // The innermost elements: a button rather than every div around it.
     found = found.filter((e) => !found.some((o) => o !== e && e.contains(o)));
@@ -553,7 +555,11 @@ class Browser:
         """A reference to the one visible element that matches."""
         found = self.find(context, selector, text, exact, within)
         if found["count"] != 1:
-            described = repr(selector or text)
+            described = (
+                f"{selector!r} with text {text!r}"
+                if selector and text
+                else repr(selector or text)
+            )
             if not found["count"]:
                 raise BrowserError(f"No visible element matches {described}")
             sample = "; ".join(json.dumps(i) for i in found["items"][:4])

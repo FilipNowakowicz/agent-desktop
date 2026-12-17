@@ -442,6 +442,18 @@ class BrowserTests(unittest.TestCase):
         finally:
             holder.socket.close()
 
+    def test_selector_and_text_narrow_each_other(self):
+        self.browser("start", url=self.page.as_uri())
+        found = self.browser("find", selector="button", text="draft")
+        self.assertEqual(found["count"], 1)
+        self.assertEqual(found["items"][0]["text"], "Save draft")
+        with self.assertRaisesRegex(core.DesktopError, "'button' with text 'Save'"):
+            self.browser("click", selector="button", text="Save")
+
+    def test_a_scroll_of_no_notches_is_refused(self):
+        with self.assertRaisesRegex(core.DesktopError, "needs dy"):
+            core.request(self.session, "scroll", x=10, y=10)
+
     def test_find_and_wait_hide_a_generated_token(self):
         # The 2026-11-20 field report: a find over a token dialog returned the
         # token. Its text is hidden, the dialog names the cover of a refused

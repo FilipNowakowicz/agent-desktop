@@ -95,6 +95,35 @@ def default_firefox_profile(env=None):
     )
 
 
+# Firefox extensions that take key presses outside text fields as commands.
+KEYBOARD_EXTENSIONS = {
+    "tridactyl.vim@cmcaine.co.uk": "Tridactyl",
+    "tridactyl.vim.betas@cmcaine.co.uk": "Tridactyl",
+    "tridactyl.vim.betas.nonewtab@cmcaine.co.uk": "Tridactyl",
+    "{d7742d87-e61d-4b78-b8a1-b469842139fa}": "Vimium",
+    "vim-vixen@i-beam.org": "Vim Vixen",
+    "{a8332c60-5b6d-41ee-bfc8-e9bb331d34ad}": "Surfingkeys",
+}
+
+
+def keyboard_extensions(env=None):
+    """Active extensions in the person's default Firefox profile that turn key
+    presses outside text fields into commands, by name. Empty if unknown."""
+    try:
+        profile = default_firefox_profile(env)
+        addons = json.loads((profile / "extensions.json").read_text())["addons"]
+    except (core.DesktopError, OSError, ValueError, KeyError, TypeError):
+        return []
+    names = {
+        KEYBOARD_EXTENSIONS[addon["id"]]
+        for addon in addons
+        if isinstance(addon, dict)
+        and addon.get("active")
+        and addon.get("id") in KEYBOARD_EXTENSIONS
+    }
+    return sorted(names)
+
+
 def site_names(sites):
     names = []
     for site in sites or []:

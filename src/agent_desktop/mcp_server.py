@@ -886,7 +886,9 @@ def desktop_request_host(reason: str, minutes: float = 15) -> dict:
     tools until it expires (minutes, at most 240) or you destroy it.
     Applications you launch there stay open afterwards. Your input pauses while
     the user is typing or moving the mouse. "browser" says whether
-    desktop_browser can use their own Firefox (it needs a WebDriver BiDi port).
+    desktop_browser can use their own Firefox (it needs a WebDriver BiDi port),
+    and "keys" warns when an extension there (such as Tridactyl) takes key presses
+    outside text fields as commands.
     If your client asked the user before this call, the session starts at once.
     If the call is refused before it runs (a client permission prompt that was
     declined or that no one could answer), nothing was started: tell the user,

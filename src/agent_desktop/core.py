@@ -831,17 +831,31 @@ def host_minutes(minutes):
 
 
 def person_browser():
-    """Whether desktop_browser can use the person's Firefox, known before approval."""
+    """Whether desktop_browser can use the person's Firefox, known before approval,
+    and any extension there that takes key presses as commands."""
+    from .cookies import keyboard_extensions
     from .worker import person_firefox_bridge
 
     if person_firefox_bridge(os.environ):
-        return {"dom": True}
-    return {
-        "dom": False,
-        "detail": "The person's Firefox has no WebDriver BiDi port, so "
-        "desktop_browser cannot use it; screenshots and input still work. Only "
-        "they can restart it with --remote-debugging-port=0.",
-    }
+        result = {"dom": True}
+    else:
+        result = {
+            "dom": False,
+            "detail": "The person's Firefox has no WebDriver BiDi port, so "
+            "desktop_browser cannot use it; screenshots and input still work. Only "
+            "they can restart it with --remote-debugging-port=0.",
+        }
+    extensions = keyboard_extensions(os.environ)
+    if extensions:
+        result["keyboard_extensions"] = extensions
+        result["keys"] = (
+            f"Their Firefox runs {' and '.join(extensions)}, which takes key presses "
+            "outside a text field as its own commands: letters can open, close or "
+            "reload tabs, and ctrl+f scrolls instead of finding. Type only after "
+            "clicking into a text field, and don't use page shortcuts such as "
+            "ctrl+f; find things by scrolling and screenshots."
+        )
+    return result
 
 
 def client_approves_host(environ=None):

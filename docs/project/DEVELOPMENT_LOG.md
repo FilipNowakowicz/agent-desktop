@@ -28,6 +28,7 @@ tests -p test_browser.py`: 18 tests, all passed after a fix to the new test's
 expected exception class; then the two new tests again, OK. One test holds Firefox's
 session from a second client, which lets go after 2 s, and `tabs` then works. The
 other holds it until `start`, which restarts Firefox and leaves one running.
+The full desktop suite on the build worker: 551 tests in 781 s, OK (38 skipped).
 
 ## 2026-12-17 — Warn about keyboard extensions in the person's Firefox
 

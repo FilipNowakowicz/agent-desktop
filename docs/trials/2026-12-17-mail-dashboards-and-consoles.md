@@ -246,3 +246,18 @@ export on the person's own screen.
    Firefox profile has an active Tridactyl, Vimium, Vim Vixen or Surfingkeys, say so
    in the host reply. Tell the agent to type only into a field it clicked and to avoid
    page shortcuts.
+
+## Follow-up
+
+Each suggestion went into its own pull request, all based on `main` and independent
+of each other. None was merged when this was written.
+
+| Suggestion | Where |
+| --- | --- |
+| 1. BiDi recovery | [#245](https://github.com/FilipNowakowicz/agent-desktop/pull/245) |
+| 2–3. Step keys, empty scrolls, `selector` with `text` | [#247](https://github.com/FilipNowakowicz/agent-desktop/pull/247) |
+| 4–5. Hidden inputs through their label; visible handoffs | [#248](https://github.com/FilipNowakowicz/agent-desktop/pull/248) |
+| 6. Iframes | Documented as out of reach in [#250](https://github.com/FilipNowakowicz/agent-desktop/pull/250); reaching them is [#246](https://github.com/FilipNowakowicz/agent-desktop/issues/246) |
+| 7. Missing folders | [#250](https://github.com/FilipNowakowicz/agent-desktop/pull/250): created only under an owned, non-world-writable folder, at most 3 levels |
+| 8. Clipboard `send` on the host | [#251](https://github.com/FilipNowakowicz/agent-desktop/pull/251): only right after the agent's own copy, before the person's next input |
+| 9. Keyboard extensions on the host | [#249](https://github.com/FilipNowakowicz/agent-desktop/pull/249) |

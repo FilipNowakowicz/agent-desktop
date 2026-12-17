@@ -94,17 +94,32 @@ class FieldFindingTests(unittest.TestCase):
         shared = self.root / "shared"
         shared.mkdir()
         shared.chmod(0o1777)
+        group = self.root / "group"
+        group.mkdir()
+        group.chmod(0o770)
+        project = self.root / "project"
+        project.mkdir()
+        project.chmod(0o755)
         refused = (
-            "../outside/x.json",  # relative: never outside the home
             str(shared / "dl/x.json"),  # others can write to the folder above
+            str(group / "dl/x.json"),  # so can its group
             str(self.root / "a/b/c/d/x.json"),  # more than 3 missing levels
+            str(project / "new/../x.json"),  # ".." would chmod the project
         )
         for path in refused:
             with self.assertRaisesRegex(ValueError, "No such directory"):
                 worker.send_secret({"to_file": path, "reveal": 0}, TARGET)
-        self.assertFalse((self.root / "outside").exists())
         self.assertFalse((shared / "dl").exists())
+        self.assertFalse((group / "dl").exists())
         self.assertFalse((self.root / "a").exists())
+        self.assertFalse((project / "new").exists())
+        self.assertEqual(stat.S_IMODE(project.stat().st_mode), 0o755)
+        # A relative path stays in the home, whether its folder exists or not.
+        for path in ("../outside/x.json", "../shared/x.json", "~/../x.json"):
+            with self.assertRaisesRegex(ValueError, "outside the session home"):
+                worker.send_secret({"to_file": path, "reveal": 0}, TARGET)
+        self.assertFalse((self.root / "outside").exists())
+        self.assertFalse((shared / "x.json").exists())
 
     def test_send_creates_missing_folders_in_an_own_scratch_folder(self):
         worker, _ = bridged_worker(self.root / "home")

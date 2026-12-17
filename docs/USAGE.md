@@ -398,11 +398,11 @@ agent-desktop browser SESSION send --source clipboard \
 The source is the one visible element matching `selector` or `text` (a field's
 value, otherwise its text), or with `source="clipboard"` the session clipboard,
 for example after clicking the page's Copy button. Surrounding whitespace is
-removed. `to_file` creates a new 0600 file (relative paths are in the session
-home, and missing folders inside it are created 0700, as are up to three
-missing levels of an absolute path inside a folder of yours that others can't
-write to, such as an agent's scratch folder; `overwrite` replaces an
-existing one). `to_command` runs in the session
+removed. `to_file` creates a new 0600 file (relative and `~/` paths must stay in
+the session home, and missing folders inside it are created 0700, as are up to
+three missing levels of an absolute path without `..` inside a folder of yours
+that neither your group nor others can write to, such as an agent's scratch
+folder; `overwrite` replaces an existing one). `to_command` runs in the session
 with the value on stdin, and its output is discarded, since a command could print
 its input. The reply carries only `bytes`, `sha256`, the `exit_status` and
 `bytes_written` (how much of the value went to its stdin) for a

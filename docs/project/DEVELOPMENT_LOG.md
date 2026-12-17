@@ -26,6 +26,18 @@ escape, a world-writable parent and four missing levels; created 0700 in an own
 scratch folder.
 The full desktop suite on the build worker: 550 tests in about 735 s, OK (38 skipped).
 
+A second review of this change found three holes, all fixed. A path like
+`/folder/new/../x` made the loop `chmod` the existing `/folder` to 0700. A folder
+writable by its group passed the check. And a relative path could leave the home
+when its folder already existed, which was true before this change too. Now:
+- a missing folder in a path with `..` is refused;
+- only folders this call created are `chmod`ed, and one made meanwhile by someone
+  else is used only if it is a plain folder;
+- the existing folder must not be writable by its group or others (`0o022`);
+- relative and `~/` paths must resolve inside the home, whether their folder
+  exists or not.
+`test_field_findings.py` covers each case (7 tests, OK).
+
 ## 2026-12-17 — Recover the browser after a lost BiDi connection
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

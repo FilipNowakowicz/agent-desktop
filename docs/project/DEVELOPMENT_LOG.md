@@ -5,6 +5,26 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-17 — Missing scratch folders are created; iframes are named as out of reach
+
+From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):
+
+- `save`, `send` and `download` refused a `to_file` in a missing folder four
+  times, each time in the agent's own scratch folder. `private_path` now also
+  creates up to three missing levels of an absolute path, all 0700, when the
+  nearest existing folder belongs to the user and others can't write to it.
+  Relative escapes (`../`), folders under a world-writable one such as `/tmp`
+  itself, and deeper paths are still refused, and the error now says what is allowed.
+- A cloud portal's forms are in iframes, which `find` doesn't search. The agent
+  needed about 40 coordinate calls. The `desktop_browser` text and USAGE.md now say
+  so. Real frame support (BiDi's per-frame browsing contexts) needs a design and
+  is left for an issue.
+
+Validation: `ruff check` and `ruff format --check`; `tests/test_field_findings.py`
+(7 tests, no desktop), OK. That includes the new cases: refused for a relative
+escape, a world-writable parent and four missing levels; created 0700 in an own
+scratch folder.
+
 ## 2026-12-17 — Recover the browser after a lost BiDi connection
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

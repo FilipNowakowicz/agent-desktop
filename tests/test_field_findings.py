@@ -88,14 +88,32 @@ class FieldFindingTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
         self.assertEqual(stat.S_IMODE(written.stat().st_mode), 0o600)
 
-    def test_send_still_refuses_missing_folders_outside_home(self):
+    def test_send_refuses_missing_folders_outside_home_but_in_own_folders(self):
         worker, _ = bridged_worker(self.root / "home")
         (self.root / "home").mkdir()
-        for path in ("../outside/x.json", str(self.root / "elsewhere/x.json")):
+        shared = self.root / "shared"
+        shared.mkdir()
+        shared.chmod(0o1777)
+        refused = (
+            "../outside/x.json",  # relative: never outside the home
+            str(shared / "dl/x.json"),  # others can write to the folder above
+            str(self.root / "a/b/c/d/x.json"),  # more than 3 missing levels
+        )
+        for path in refused:
             with self.assertRaisesRegex(ValueError, "No such directory"):
-                worker.send_secret({"to_file": path}, TARGET)
+                worker.send_secret({"to_file": path, "reveal": 0}, TARGET)
         self.assertFalse((self.root / "outside").exists())
-        self.assertFalse((self.root / "elsewhere").exists())
+        self.assertFalse((shared / "dl").exists())
+        self.assertFalse((self.root / "a").exists())
+
+    def test_send_creates_missing_folders_in_an_own_scratch_folder(self):
+        worker, _ = bridged_worker(self.root / "home")
+        (self.root / "home").mkdir()
+        target = self.root / "scratchpad/dl/x.json"
+        worker.send_secret({"to_file": str(target), "reveal": 0}, TARGET)
+        self.assertEqual(target.read_text(), '{"items": []}')
+        for folder in (self.root / "scratchpad", self.root / "scratchpad/dl"):
+            self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
 
 
 if __name__ == "__main__":

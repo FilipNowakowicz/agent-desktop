@@ -566,32 +566,50 @@ def pdf_name(name, url):
 def private_path(home, to_file):
     """A file path for send or download: relative paths are in the session home.
 
-    Missing folders inside the home are created 0700 (each level, since
-    mkdir(parents=True) would give the upper ones the umask); a missing folder
-    elsewhere is refused.
+    Missing folders are created 0700 (each level, since mkdir(parents=True)
+    would give the upper ones the umask): inside the home, and for an absolute
+    path at most MAX_NEW_FOLDERS levels below an existing folder of this user
+    that others can't write to, such as an agent's scratch folder. Other
+    missing folders are refused.
     """
     if not isinstance(to_file, str) or not to_file:
         raise ValueError("to_file must be a path")
     path = Path(to_file)
+    absolute = path.is_absolute()
     if to_file == "~" or to_file.startswith("~/"):
         path = home / to_file[2:]
-    elif not path.is_absolute():
+    elif not absolute:
         path = home / path
     if not path.parent.is_dir():
-        parent, root = path.parent.resolve(), home.resolve()
-        if parent != root and root not in parent.parents:
-            raise ValueError(f"No such directory: {path.parent}")
         missing = []
         folder = path.parent
         while not folder.is_dir():
             missing.append(folder)
             folder = folder.parent
+        parent, root = path.parent.resolve(), home.resolve()
+        inside = parent == root or root in parent.parents
+        if not inside:
+            existing = folder.stat()
+            own = (
+                absolute
+                and len(missing) <= MAX_NEW_FOLDERS
+                and existing.st_uid == os.getuid()
+                and not existing.st_mode & 0o002  # others can write
+            )
+            if not own:
+                raise ValueError(
+                    f"No such directory: {path.parent}. Missing folders are "
+                    "created only in the session home or, for an absolute path, "
+                    f"up to {MAX_NEW_FOLDERS} levels inside a folder of yours "
+                    "that others can't write to"
+                )
         for folder in reversed(missing):
             folder.mkdir(mode=0o700, exist_ok=True)
             os.chmod(folder, 0o700)
     return path
 
 
+MAX_NEW_FOLDERS = 3  # missing levels private_path creates outside the home
 SECRET_BYTES = 64 * 1024
 SECRET_COMMAND_SECONDS = 60
 SAVE_BYTES = 8 * 1024 * 1024  # under the 16 MiB BiDi message limit

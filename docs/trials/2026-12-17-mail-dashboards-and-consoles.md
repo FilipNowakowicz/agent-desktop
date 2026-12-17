@@ -190,6 +190,27 @@ runs). Each agent recovered at once, but each time it cost a call.
 | Prefer importing a login to a handoff | **Back**: see above |
 | Tool surface review | Done in [#240](https://github.com/FilipNowakowicz/agent-desktop/pull/240). Of the 17 default tools, only `desktop_ui` wasn't called |
 
+## Addendum: 12-17 15:00–15:32
+
+The same tracker transcript went on after this review's data was collected, for 103
+more calls. The agent set a data-export service's scheduled export in a private
+session with the imported login, using DOM clicks on the service's checkboxes. Then
+the export needed the password again. The agent asked for a handoff, and the person
+asked why the login from their own Firefox couldn't be used. The service asks for the
+password again before an export, even in a signed-in browser. The agent didn't say
+so. The person released control, the agent tried once more, and then it finished the
+export on the person's own screen.
+
+- **The BiDi drop came back twice.** One drop came right after a 13-minute wait while
+  the person had control. Each was followed by "Maximum number of active sessions"
+  on the next call. Same cause as suggestion 1, on the server still running `main`.
+- **Keys went to a keyboard extension.** The person's Firefox had no BiDi port, so
+  the host work was by coordinates. To find options on a long page, the agent pressed
+  `ctrl+f`, typed the option's name, then pressed `Return` and `Escape`, eight times.
+  That Firefox runs Tridactyl. There, `ctrl+f` scrolls, and letters typed outside a
+  text field are its commands. The person reported unexpected keybinds. Nothing in
+  the host reply told the agent about the extension (suggestion 9).
+
 ## What this suggests for development
 
 1. **Recover the browser after a lost BiDi connection.** Turn off the client's
@@ -221,3 +242,7 @@ runs). Each agent recovered at once, but each time it cost a call.
    is refused in host sessions, so the agent read the host clipboard from the
    shell. Allowing it during an approved host session would keep that path
    inside the tool and return only a digest.
+9. **Warn about keyboard extensions on the host.** When the person's default
+   Firefox profile has an active Tridactyl, Vimium, Vim Vixen or Surfingkeys, say so
+   in the host reply. Tell the agent to type only into a field it clicked and to avoid
+   page shortcuts.

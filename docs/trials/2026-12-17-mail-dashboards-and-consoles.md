@@ -250,7 +250,7 @@ export on the person's own screen.
 ## Follow-up
 
 Each suggestion went into its own pull request, all based on `main` and independent
-of each other. None was merged when this was written.
+of each other.
 
 | Suggestion | Where |
 | --- | --- |
@@ -258,6 +258,6 @@ of each other. None was merged when this was written.
 | 2–3. Step keys, empty scrolls, `selector` with `text` | [#247](https://github.com/FilipNowakowicz/agent-desktop/pull/247) |
 | 4–5. Hidden inputs through their label; visible handoffs | [#248](https://github.com/FilipNowakowicz/agent-desktop/pull/248) |
 | 6. Iframes | Documented as out of reach in [#250](https://github.com/FilipNowakowicz/agent-desktop/pull/250); reaching them is [#246](https://github.com/FilipNowakowicz/agent-desktop/issues/246) |
-| 7. Missing folders | [#250](https://github.com/FilipNowakowicz/agent-desktop/pull/250): created only under an owned, non-world-writable folder, at most 3 levels |
-| 8. Clipboard `send` on the host | [#251](https://github.com/FilipNowakowicz/agent-desktop/pull/251): only right after the agent's own copy, before the person's next input |
+| 7. Missing folders | [#250](https://github.com/FilipNowakowicz/agent-desktop/pull/250): created only under a folder of the user's that no one else can write to, at most 3 levels, without `..` |
+| 8. Clipboard `send` on the host | Not merged. [#251](https://github.com/FilipNowakowicz/agent-desktop/pull/251) allowed it only right after the agent's own copy, before the person's next input. A second review showed that a changed digest can't tell the agent's copy from the person's, so the private-session-only rule stays |
 | 9. Keyboard extensions on the host | [#249](https://github.com/FilipNowakowicz/agent-desktop/pull/249) |

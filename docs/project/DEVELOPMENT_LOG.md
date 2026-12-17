@@ -28,6 +28,7 @@ test uses a private session as the stand-in host: a send before any agent input 
 refused; the agent types into a terminal whose Return pipes the line to `wl-copy`,
 then `send` writes exactly that line; after the person moves their mouse, `send`
 is refused again.
+The full desktop suite on the build worker: 550 tests in about 735 s, OK (38 skipped).
 
 ## 2026-11-27 — F2 matched trials and kills during agent runs (X2)
 

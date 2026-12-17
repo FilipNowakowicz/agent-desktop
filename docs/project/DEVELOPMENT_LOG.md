@@ -5,6 +5,27 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-17 — Steps refuse arguments they don't take; selector and text narrow each other
+
+From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):
+
+- A `desktop_actions` scroll step with `direction` and `amount` scrolled nothing,
+  because unknown keys were ignored and `dx`/`dy` defaulted to 0. Input steps now
+  refuse keys they don't take before anything runs, and name the ones they do
+  (`core.STEP_KEYS`). A scroll of 0 notches is refused.
+- Browser `steps` refuse keys that aren't `desktop_browser` arguments
+  (`BROWSER_STEP_KEYS`).
+- `click` with `selector: "#views button"` and `text: "Everywhere"` matched all
+  six buttons, because `FIND` ignored `text` when a selector was given. Now the
+  selector's matches are filtered by the text (or label), and an ambiguous match
+  names both.
+
+Validation: `ruff check` and `ruff format --check`; `tests/test_step_checks.py`
+(3 tests, no desktop) and the new desktop tests in `test_browser.py` (selector and
+text, empty scroll). Full desktop suite on the worker (`on-worker run -n
+step-checks-suite -- nix shell … --command uv run python -m unittest discover -s
+tests -p 'test*.py'`): 554 tests in 750 s, OK (39 skipped).
+
 ## 2026-12-17 — Missing scratch folders are created; iframes are named as out of reach
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

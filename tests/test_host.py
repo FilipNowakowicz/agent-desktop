@@ -155,6 +155,57 @@ class HostTests(unittest.TestCase):
         self.assertEqual(len(core.request(self.person, "windows")["windows"]), 1)
         self.assertEqual(core.request(self.person, "status")["status"], "ready")
 
+    @unittest.skipUnless(shutil.which("wl-copy"), "wl-clipboard unavailable")
+    def test_send_reads_the_clipboard_only_after_the_agents_own_copy(self):
+        environment = {
+            **os.environ,
+            "WAYLAND_DISPLAY": core.manifest(self.person)["wayland_display"],
+        }
+        theirs = subprocess.Popen(
+            ["wl-copy", "--foreground", "the-persons-own"], env=environment
+        )
+        self.addCleanup(theirs.kill)
+        # A terminal whose Return copies the line typed into it: a Copy button.
+        core.request(
+            self.person,
+            "launch",
+            argv=[
+                "foot",
+                "--config=/dev/null",
+                "sh",
+                "-c",
+                'read line; printf %s "$line" | wl-copy; sleep 60',
+            ],
+        )
+        wait_for(lambda: core.request(self.person, "windows")["windows"], timeout=10)
+        host = self.approved()
+        target = self.root / "copied"
+        send = {"action": "send", "source": "clipboard", "reveal": 0}
+        with self.assertRaisesRegex(core.DesktopError, "nothing was read"):
+            core.request(host, "browser", to_file=str(target), **send)
+        window = core.request(host, "windows")["windows"][0]
+        core.request(host, "focus", window=window["id"])
+        time.sleep(0.5)
+        core.request(host, "type", text="copied-by-agent")
+        core.request(host, "key", key="Return")
+
+        def sent():
+            try:
+                return core.request(
+                    host, "browser", to_file=str(target), overwrite=True, **send
+                )
+            except core.DesktopError:
+                return None
+
+        wait_for(sent, timeout=10)
+        self.assertEqual(target.read_text(), "copied-by-agent")
+        # Once the person uses the computer, the clipboard may be theirs again.
+        time.sleep(0.6)
+        core.request(self.person, "move", x=200, y=200)
+        time.sleep(0.3)
+        with self.assertRaisesRegex(core.DesktopError, "nothing was read"):
+            core.request(host, "browser", to_file=str(target), overwrite=True, **send)
+
     def test_pauses_while_the_person_uses_the_computer(self):
         self.person_terminal()
         host = self.approved()

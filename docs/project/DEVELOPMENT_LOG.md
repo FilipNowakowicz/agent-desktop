@@ -1,9 +1,33 @@
 # Development log
 
-Entries are newest first. This file holds November 2026. Earlier months are kept
+Entries are newest first. This file holds November and December 2026. Earlier months are kept
 verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
+
+## 2026-12-17 — Clipboard send on the person's screen, after the agent's own copy
+
+From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):
+on the person's screen, an agent created a site API key, pressed the page's Copy
+button and wrote the host clipboard to a file with `wl-paste` from its shell,
+because `send source="clipboard"` refused host sessions. The maintainer agreed on
+2026-12-17 to the review's suggestions, including this one.
+
+- Before each agent `click` or `key` in a host session, the worker keeps the
+  clipboard's sha256 (`clipboard_mark`), never its text.
+- A host `send source="clipboard"` reads the clipboard only when the agent's last
+  click or key changed it and the person hasn't used the computer since. Otherwise
+  it is refused, and nothing is read. Anything the person copied themselves stays
+  out of reach. The reply is the usual digest.
+- `to_command` and the cookies source stay private-only. USAGE.md and the tool
+  text say this.
+
+Validation: `ruff check` and `ruff format --check`. With the runtime nix shell plus
+wl-clipboard, `test_host.py -k clipboard -k acts_on -k pauses` (3 tests), OK. The new
+test uses a private session as the stand-in host: a send before any agent input is
+refused; the agent types into a terminal whose Return pipes the line to `wl-copy`,
+then `send` writes exactly that line; after the person moves their mouse, `send`
+is refused again.
 
 ## 2026-11-27 — F2 matched trials and kills during agent runs (X2)
 

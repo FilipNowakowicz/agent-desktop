@@ -651,7 +651,8 @@ def desktop_browser(
     selector="[role=dialog] code"). find and wait replace text that looks like
     a credential with "<hidden: looks like a secret, N chars; use send>" and
     list the field in hidden, but not every secret looks like one. "send" moves one element's text, or with source="clipboard"
-    the session clipboard (e.g. after clicking a Copy button), to to_file (a new
+    the session clipboard (e.g. after clicking a Copy button; on the person's
+    screen only right after your own click or key changed it), to to_file (a new
     0600 file; relative paths are in the session home, which in a session
     with a profile is the profile's and stays after destroy, so prefer an
     absolute path in your own scratch folder; overwrite to replace) or

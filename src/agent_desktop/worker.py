@@ -916,6 +916,8 @@ class Worker:
         self.activity = None  # host sessions: the person's input
         self.awake = None  # host sessions: the idle inhibitor
         self.agent_input = []  # host sessions: (start, end) of our input
+        # Host sessions: (clipboard digest before, start) of our last click or key.
+        self.clipboard_mark = None
 
     def save(self, status, **values):
         self.info.update(status=status, **values)
@@ -966,6 +968,37 @@ class Worker:
             f"stop it with: {printed.command('host', 'stop')}",
             self.env,
         )
+
+    def clipboard_digest(self):
+        """sha256 of the clipboard's text, "" when empty, None when unreadable.
+        Only the digest is kept."""
+        try:
+            value = read_selection(self.info["wayland_display"], SECRET_BYTES, 1)
+        except (OSError, WaylandError):
+            return None
+        return hashlib.sha256(value).hexdigest() if value else ""
+
+    def host_clipboard(self):
+        """The person's clipboard, only when the agent's own last click or key
+        changed it (a page's Copy button) and they have not used the computer
+        since. Otherwise refused, and nothing is read."""
+        refused = (
+            "On the person's screen, send reads the clipboard only right after "
+            "your own click or key copied something (e.g. a page's Copy "
+            "button), with no input from them since; nothing was read"
+        )
+        if self.clipboard_mark is None:
+            raise ValueError(refused)
+        before, started = self.clipboard_mark
+        if any(moment >= started for moment in self.person_input()):
+            raise ValueError(refused)
+        try:
+            value = read_selection(self.info["wayland_display"], SECRET_BYTES)
+        except (OSError, WaylandError) as error:
+            raise ValueError(f"Clipboard not read: {error}") from None
+        if not value or before is None or hashlib.sha256(value).hexdigest() == before:
+            raise ValueError(refused)
+        return value
 
     def person_input(self):
         """Times the person (not the agent) resumed using the computer."""
@@ -1994,9 +2027,9 @@ class Worker:
             bridge.deadline = request.get("deadline")
             value, cookie_count = netscape_cookies(bridge, request.get("site"))
             reveal = 0
+        elif source == "clipboard" and host:
+            value = self.host_clipboard()
         elif source == "clipboard":
-            if host:
-                raise ValueError("The clipboard source is for private sessions only")
             try:
                 value = read_selection(self.info["wayland_display"], SECRET_BYTES)
             except (OSError, WaylandError) as error:
@@ -4219,8 +4252,16 @@ class Worker:
                             raise ValueError("Request too large")
                         request = json.loads(line)
                         trace = self.trace_start(request)
+                        copying = self.activity is not None and request.get(
+                            "operation"
+                        ) in ("click", "key")
+                        before = self.clipboard_digest() if copying else None
                         started = time.monotonic()
                         result = self.handle_with_effects(request)
+                        if copying:
+                            # What the clipboard held before our own click or
+                            # key, so send can tell whether that input copied.
+                            self.clipboard_mark = (before, started)
                         if self.activity and request.get("operation") in (
                             *INPUT_OPERATIONS,
                             "focus",

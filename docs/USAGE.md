@@ -436,8 +436,13 @@ pages and are documented as never for secrets.
 
 This keeps the value out of the agent's replies, the action trace, operation
 records and effect reports. It is not confinement: the file belongs to the same
-user, and a shell the agent controls can still read it. The clipboard source and
-`to_command` are for private sessions only.
+user, and a shell the agent controls can still read it. `to_command` is for
+private sessions only. On a host session, the clipboard source reads your
+clipboard only when the agent's own last click or key changed it (a page's Copy
+button) and you haven't used the computer since. Before each agent click or key
+there, the session keeps a sha256 of your clipboard to compare against, never
+its text. Anything you copied yourself is refused without being read. The
+cookies source stays private-only.
 
 On a host session, `desktop_browser` uses your own Firefox if you started it
 with `--remote-debugging-port=0` (Firefox then writes

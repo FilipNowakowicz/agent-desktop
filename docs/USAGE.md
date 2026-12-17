@@ -774,6 +774,10 @@ the normal tools on your real desktop until the session expires (default 15
 minutes, at most 240) or is destroyed. Every reply to the request, including
 `pending`, has `browser.dom`: whether your Firefox runs with a BiDi port, so the
 agent knows before approval whether it can use your browser through the DOM.
+If an extension in your default Firefox profile takes key presses outside text
+fields as commands (Tridactyl, Vimium, Vim Vixen or Surfingkeys, active in
+`extensions.json`), `browser.keys` names it and tells the agent to type only into a
+field it clicked and to avoid page shortcuts such as `ctrl+f`.
 
 If your MCP client already asks you before each `desktop_request_host` call,
 you can make that question the only one: set `AGENT_DESKTOP_HOST_APPROVAL=client`

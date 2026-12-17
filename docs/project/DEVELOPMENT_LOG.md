@@ -5,6 +5,25 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-17 — Warn about keyboard extensions in the person's Firefox
+
+In a host session after the 2026-12-17 usage review, the person's Firefox had no
+BiDi port, so the agent worked by coordinates. To find options on a long page, it
+pressed `ctrl+f`, typed the phrase, then pressed `Return` and `Escape`. That Firefox runs
+Tridactyl: `ctrl+f` scrolls there and the typed letters ran as its commands. The
+person reported unexpected keybinds.
+
+Every host request reply's `browser` now carries `keyboard_extensions` and a `keys`
+note when the default profile's `extensions.json` lists an active Tridactyl, Vimium,
+Vim Vixen or Surfingkeys. The note says to type only after clicking into a text field
+and to avoid page shortcuts. Nothing in the person's Firefox is changed. The
+detection reads the profile `import-cookies` would use. If there is no profile or the
+list can't be read, nothing is added. `desktop_request_host` and USAGE.md describe it.
+
+Validation: `ruff check` and `ruff format --check`; `tests/test_keyboard_extensions.py`
+(3 tests: active, disabled or unknown, missing or unreadable), OK. Against the
+maintainer's real profile, `core.person_browser()` names Tridactyl.
+
 ## 2026-12-17 — Usage review, 2026-11-25 to 12-17
 
 Field report: [trials/2026-12-17-mail-dashboards-and-consoles.md](../trials/2026-12-17-mail-dashboards-and-consoles.md).

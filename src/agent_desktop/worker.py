@@ -2647,6 +2647,12 @@ class Worker:
                     f"Step {index}: {unknown_browser_action(step['action'])}; "
                     "nothing was run"
                 )
+            unknown = sorted(set(step) - BROWSER_STEP_KEYS)
+            if unknown:
+                raise ValueError(
+                    f"Step {index}: unknown argument {', '.join(unknown)}; steps "
+                    f"take {', '.join(sorted(BROWSER_STEP_KEYS))}. Nothing was run"
+                )
         results = []
         for index, step in enumerate(steps):
             try:
@@ -3876,6 +3882,10 @@ class Worker:
                 raise ValueError(
                     "Scroll amounts are wheel notches: integers between -100 and 100"
                 )
+            if dx == 0 and dy == 0:
+                raise ValueError(
+                    "A scroll needs dy (notches, > 0 down) or dx (> 0 right)"
+                )
             if request.get("x") is not None or request.get("y") is not None:
                 # Validate the whole request before moving the pointer.
                 self.handle({**request, "operation": "move"})
@@ -4656,6 +4666,12 @@ def person_firefox_bridge(env):
     return None
 
 
+# The arguments of desktop_browser that a step in "steps" may carry.
+BROWSER_STEP_KEYS = {
+    *("action", "url", "selector", "text", "exact", "value", "tab", "new_tab"),
+    *("gone", "timeout", "within", "seconds", "context", "source", "site"),
+    *("to_file", "to_command", "reveal", "overwrite"),
+}
 BIDI_LISTENING = re.compile(r"WebDriver BiDi listening on (ws://127\.0\.0\.1:[0-9]+)")
 FIREFOX_NAMES = ("firefox", "firefox-esr", "firefox-devedition", "firefox-nightly")
 # Arguments by which the caller already chose a profile (shell case patterns).

@@ -594,6 +594,7 @@ def desktop_browser(
     gone: bool = False,
     timeout: float | None = None,
     within: str | None = None,
+    frame: str | None = None,
     steps: list[dict] | None = None,
     seconds: float | None = None,
     context: str | None = None,
@@ -623,9 +624,12 @@ def desktop_browser(
     and select need exactly one visible, enabled match, otherwise nothing is
     done and the matches are listed. If a modal or overlay is on top of the
     match, click and fill fail with covered: naming it (role, label, start of
-    its text) and send nothing; deal with it first. Content inside an iframe
-    (some portals put their forms in one) is not reached: find shows nothing
-    there, so use a screenshot with coordinates or desktop_ui instead.
+    its text) and send nothing; deal with it first. find, wait, text, click,
+    fill, select, save and send also search the page's shown iframes (chat
+    widgets, payment and login forms; other origins too): an item from a
+    frame has frame (e.g. "f1") and frame_url, and its selector is unique in
+    that frame. Matches in two frames are ambiguous; pass frame="f1" (or
+    "top") to search only that one. within stays inside one frame.
     Replies include the page url and title,
     and the element's value afterwards (never a password's). A click on a
     checkbox, radio or switch, or on its label, also returns toggle (before,
@@ -707,6 +711,7 @@ def desktop_browser(
         "gone": gone,
         "timeout": timeout,
         "within": within,
+        "frame": frame,
         "steps": steps,
         "seconds": seconds,
         "source": source,

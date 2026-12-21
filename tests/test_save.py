@@ -33,7 +33,7 @@ def worker_with(home, text, count=1):
     bridge = mock.Mock()
     bridge.target.return_value = "context"
     bridge.find.return_value = {"count": count, "items": []}
-    bridge.element.return_value = ({"sharedId": "e"}, {})
+    bridge.element.return_value = ({"sharedId": "e"}, {}, "context")
     bridge.call.side_effect = call
     worker.browser = (bridge, lambda: None)
     worker.attach_browser = mock.Mock(return_value=True)

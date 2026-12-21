@@ -7,6 +7,7 @@ connection, so leases and a person's control apply as for any input.
 """
 
 import json
+import re
 import time
 
 from websockets.sync.client import connect
@@ -20,6 +21,20 @@ MAX_ITEMS = 30
 MAX_TEXT = 8000
 READ = 400
 CTRL = ""
+
+# Frames searched in one tab, the tab's own document included. Ad-heavy pages
+# can hold dozens; the ones past this are left out and the reply says so.
+MAX_FRAMES = 20
+TOP = "top"
+
+# Runs in a document: each <iframe>/<frame> element, its window (which BiDi
+# serialises as the frame's browsing context id) and whether it is shown.
+FRAME_LIST = """() => [...document.querySelectorAll("iframe,frame")].map((f) => {
+  const s = getComputedStyle(f);
+  const r = f.getBoundingClientRect();
+  return [f, f.contentWindow, r.width > 0 && r.height > 0 &&
+    s.visibility !== "hidden" && s.display !== "none"];
+})"""
 
 # Runs in the page: elements matching a CSS selector or a visible text, label,
 # placeholder or value. With pick, the one match itself (or null); otherwise
@@ -182,24 +197,43 @@ class Interrupted(RuntimeError):
     """A command was sent, then its wait for a reply was given up."""
 
 
-# What a click at the element's centre would hit, if not the element itself:
-# null when the element, or a label for it or the control it labels, is on top.
-# Otherwise a JSON description of the cover (the dialog that holds what was
-# hit, else the hit element) with its role, label and the start of its text,
-# and of another open dialog on the page (an overlay is often its backdrop).
-UNCOVERED = """(e) => {
-  e.scrollIntoView({block: "center", inline: "center"});
-  const rect = [...e.getClientRects()].find((r) => r.width && r.height);
-  if (!rect) return null;
-  const x = (Math.max(rect.left, 0) + Math.min(rect.right, innerWidth)) / 2;
-  const y = (Math.max(rect.top, 0) + Math.min(rect.bottom, innerHeight)) / 2;
+# What a click at the element's centre would hit, if not the element itself,
+# as JSON {x, y, cover}: the point in this document's viewport, and cover null
+# when the element, or a label for it or the control it labels, is on top.
+# Otherwise cover describes what is (the dialog that holds what was hit, else
+# the hit element) with its role, label and the start of its text, and another
+# open dialog on the page (an overlay is often its backdrop). With fx and fy,
+# e is the <iframe> holding the target and the point is (fx, fy) in its
+# viewport: whatever in this document lies over the frame there covers it.
+UNCOVERED = """(e, fx, fy) => {
+  let x, y;
+  if (fx === null) {
+    e.scrollIntoView({block: "center", inline: "center"});
+    const rect = [...e.getClientRects()].find((r) => r.width && r.height);
+    if (!rect) return null;
+    x = (Math.max(rect.left, 0) + Math.min(rect.right, innerWidth)) / 2;
+    y = (Math.max(rect.top, 0) + Math.min(rect.bottom, innerHeight)) / 2;
+  } else {
+    // e is a frame element and (fx, fy) a point in the frame's viewport.
+    const at = () => {
+      const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+      x = r.left + e.clientLeft + parseFloat(s.paddingLeft) + fx;
+      y = r.top + e.clientTop + parseFloat(s.paddingTop) + fy;
+    };
+    at();
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) {
+      e.scrollIntoView({block: "center", inline: "center"});
+      at();
+    }
+  }
+  const point = (cover) => JSON.stringify({x, y, cover});
   const root = e.getRootNode();
   const hit = (root.elementFromPoint ? root : document).elementFromPoint(x, y);
-  if (!hit || hit === e || e.contains(hit)) return null;
+  if (!hit || hit === e || e.contains(hit)) return point(null);
   // A label and the control it is for are one target: a styled span inside
   // the label over a hidden input, or an input stretched over its label.
-  if (hit.closest("label")?.control === e || e.control === hit) return null;
-  if (hit.shadowRoot && hit.contains(e)) return null;
+  if (hit.closest("label")?.control === e || e.control === hit) return point(null);
+  if (hit.shadowRoot && hit.contains(e)) return point(null);
   const DIALOG = "dialog,[role=dialog],[role=alertdialog],[aria-modal=true]";
   const describe = (n) => ({
     tag: n.tagName.toLowerCase(), id: n.id || null,
@@ -217,7 +251,7 @@ UNCOVERED = """(e) => {
       !d.contains(e) && !d.contains(hit));
     if (open) cover.dialog = describe(open);
   }
-  return JSON.stringify(cover);
+  return point(cover);
 }""".replace("READ", str(READ))
 
 
@@ -345,6 +379,7 @@ class Browser:
         except BrowserError:
             pass  # without events, settling follows the DOM alone
         self.context = None
+        self.frame_names = {}
 
     def network_event(self, message):
         params = message.get("params", {})
@@ -543,15 +578,177 @@ class Browser:
             raise BrowserError(f"Page script failed: {details.get('text', details)}")
         return result["result"]
 
-    def find(self, context, selector=None, text=None, exact=False, within=None):
+    def frame_name(self, context):
+        """A short name for a child frame ("f1"), kept while the frame lives."""
+        names = self.__dict__.setdefault("frame_names", {})
+        if context not in names:
+            names[context] = f"f{len(names) + 1}"
+        return names[context]
+
+    def frame_elements(self, context):
+        """{child context: (frame element, shown)} for the frames of a document."""
+        found = {}
+        listed = self.call(FRAME_LIST, [], context)
+        for entry in listed.get("value", []):
+            node, window, shown = entry.get("value", [{}, {}, {}])
+            child = window.get("value", {}).get("context")
+            if child:
+                found[child] = ({"sharedId": node.get("sharedId")}, remote_value(shown))
+        return found
+
+    def frames(self, context):
+        """The tab's document and its shown frames, depth first, at most
+        MAX_FRAMES: dicts with context, name ("top" or "f1"...), url (without
+        query or fragment, which can carry a token) and parent. A frame whose
+        element is hidden (display none, zero size) is left out with its own
+        frames; so is one a document's script cannot list (it counts as shown).
+        """
+        tree = self.command("browsingContext.getTree", {"root": context})["contexts"]
+        found, dropped = [], 0
+
+        def walk(node, parent):
+            nonlocal dropped
+            if len(found) >= MAX_FRAMES:
+                dropped += 1
+                return
+            here = node["context"]
+            found.append(
+                {
+                    "context": here,
+                    "name": TOP if parent is None else self.frame_name(here),
+                    "url": re.sub(r"[?#].*", "", node.get("url") or ""),
+                    "parent": parent,
+                }
+            )
+            children = node.get("children") or []
+            if not children:
+                return
+            try:
+                shown = self.frame_elements(here)
+            except BrowserError:
+                shown = {}
+            for child in children:
+                if shown.get(child["context"], (None, True))[1] is not False:
+                    walk(child, here)
+
+        for node in tree:
+            walk(node, None)
+        self.frames_dropped = dropped
+        return found
+
+    def pick_frames(self, context, frame=None):
+        """The frames to search: all, or the one named by frame ("top", a
+        name from find such as "f1", or its browsing context id)."""
+        if frame is not None and not isinstance(frame, str):
+            raise ValueError('frame must be "top" or a frame name from find')
+        frames = self.frames(context)
+        if frame is None:
+            return frames
+        chosen = [f for f in frames if frame in (f["name"], f["context"])]
+        if not chosen:
+            listed = ", ".join(f"{f['name']} ({f['url']})" for f in frames[1:])
+            raise BrowserError(
+                f"No frame {frame!r} is shown in this tab; "
+                + (f"its frames are {listed}" if listed else "it has no frames")
+            )
+        return chosen
+
+    def search(self, context, selector, text, exact, within, frame):
+        """find over the tab's frames: (reply, [(frame, count)] with matches)."""
         if not (selector or text):
             raise ValueError("Give a CSS selector or a text")
-        value = self.call(FIND, [selector, text, exact, False, within], context)
-        found = json.loads(remote_value(value))
-        for item in found["items"]:
+        frames = self.pick_frames(context, frame)
+        count, items, hits, unread = 0, [], [], 0
+        for place in frames:
+            try:
+                value = self.call(
+                    FIND, [selector, text, exact, False, within], place["context"]
+                )
+                got = json.loads(remote_value(value))
+            except BrowserError:
+                # A frame mid-navigation; the tab's own page or a chosen frame
+                # reports its error (an invalid selector) as before.
+                if place["name"] == TOP or frame is not None:
+                    raise
+                unread += 1
+                continue
+            if got["count"]:
+                hits.append((place, got["count"]))
+            count += got["count"]
+            for item in got["items"]:
+                if place["name"] != TOP:
+                    item["frame"] = place["name"]
+                    item["frame_url"] = place["url"]
+                items.append(item)
+        items = items[:MAX_ITEMS]
+        for item in items:
             hide_fields(item, ("text", "label"), 120)
             hide_fields(item, ("value",), 200)
             hide_fields(item, ("options",))
+        found = {"count": count, "items": items}
+        if unread:
+            found["frames_unread"] = unread
+        if getattr(self, "frames_dropped", 0) and frame is None:
+            found["frames_not_searched"] = self.frames_dropped
+        return found, hits
+
+    def find(
+        self, context, selector=None, text=None, exact=False, within=None, frame=None
+    ):
+        """Visible matches in the tab's document and its shown frames (or the
+        one frame named). An item from a frame says which: frame and frame_url."""
+        return self.search(context, selector, text, exact, within, frame)[0]
+
+    def read_text(self, context, selector=None, frame=None):
+        """The visible text of the tab's page, or of the first element that
+        matches selector, searching the page and then its shown frames in
+        order (or only the frame named). The whole page's text lists each
+        frame's text after the page's own, under frames, within MAX_TEXT."""
+        script = (
+            "(s) => (s ? document.querySelector(s) : document.body)?.innerText ?? null"
+        )
+        places = self.pick_frames(context, frame)
+        if selector or frame is not None:
+            for place in places:
+                try:
+                    text = remote_value(self.call(script, [selector], place["context"]))
+                except BrowserError:
+                    if place["name"] == TOP or frame is not None:
+                        raise
+                    continue
+                if isinstance(text, str):
+                    found = {
+                        "text": text[:MAX_TEXT],
+                        "truncated": len(text) > MAX_TEXT,
+                    }
+                    if place["name"] != TOP:
+                        found["frame"] = place["name"]
+                        found["frame_url"] = place["url"]
+                    return found
+            raise ValueError("No element matches that selector")
+        text = remote_value(self.call(script, [None], context)) or ""
+        found = {"text": text[:MAX_TEXT], "truncated": len(text) > MAX_TEXT}
+        left = MAX_TEXT - len(found["text"])
+        inner = []
+        for place in places[1:]:
+            try:
+                part = remote_value(self.call(script, [None], place["context"]))
+            except BrowserError:
+                continue
+            part = (part or "").strip()
+            if not part:
+                continue
+            if left <= 0:
+                found["truncated"] = True
+                break
+            inner.append(
+                {"frame": place["name"], "frame_url": place["url"], "text": part[:left]}
+            )
+            if len(part) > left:
+                found["truncated"] = True
+            left -= len(part[:left])
+        if inner:
+            found["frames"] = inner
         return found
 
     def challenge(self, context):
@@ -575,9 +772,15 @@ class Browser:
         wanted = " ".join((text or "").split())
         return bool(wanted) and (title == wanted if exact else wanted in title)
 
-    def element(self, context, selector=None, text=None, exact=False, within=None):
-        """A reference to the one visible element that matches."""
-        found = self.find(context, selector, text, exact, within)
+    def element(
+        self, context, selector=None, text=None, exact=False, within=None, frame=None
+    ):
+        """(reference, item, frame context) for the one visible match.
+
+        Calls that use the reference must target the frame context: a node
+        belongs to its own document.
+        """
+        found, hits = self.search(context, selector, text, exact, within, frame)
         if found["count"] != 1:
             described = (
                 f"{selector!r} with text {text!r}"
@@ -587,15 +790,23 @@ class Browser:
             if not found["count"]:
                 raise BrowserError(f"No visible element matches {described}")
             sample = "; ".join(json.dumps(i) for i in found["items"][:4])
+            places = ""
+            if len(hits) > 1:
+                places = (
+                    "; they are in frames "
+                    + ", ".join(place["name"] for place, _ in hits)
+                    + " (give frame to pick one)"
+                )
             raise BrowserError(
-                f"{found['count']} elements match {described} ({sample}); use a "
-                "more specific selector, exact text or within (text of the row, "
-                "item or form that holds it)"
+                f"{found['count']} elements match {described} ({sample}){places}; "
+                "use a more specific selector, exact text or within (text of the "
+                "row, item or form that holds it)"
             )
-        node = self.call(FIND, [selector, text, exact, True, within], context)
+        where = hits[0][0]["context"]
+        node = self.call(FIND, [selector, text, exact, True, within], where)
         if node.get("type") != "node":
             raise BrowserError("The element changed while it was looked up")
-        return {"sharedId": node["sharedId"]}, found["items"][0]
+        return {"sharedId": node["sharedId"]}, found["items"][0], where
 
     def click_point(self, context, element):
         """(element, via_label): what a click should land on. A visually hidden
@@ -612,22 +823,39 @@ class Browser:
             return element, False
         return {"sharedId": node["sharedId"]}, True
 
-    def uncovered(self, context, element):
+    def uncovered(self, context, element, tab=None):
         """Refuse, before any input, when something else would take the click.
 
         A pointer click lands on whatever is on top at the element's centre;
-        a modal or overlay there would receive it instead of the element.
+        a modal or overlay there would receive it instead of the element. For
+        an element in a frame (context, inside the tab `tab`), each document
+        that holds the frame is checked too: a dialog over the frame covers it.
         """
-        cover = remote_value(self.call(UNCOVERED, [element], context))
-        if cover:
-            cover = json.loads(cover)
-            under = cover_text(cover)
-            if cover.get("dialog"):
-                under += f"; a dialog is open: {cover_text(cover['dialog'])}"
-            raise BrowserError(
-                f"covered: the element is under {under}; nothing was sent. "
-                "Dismiss or handle what covers it, then try again"
+        point = remote_value(self.call(UNCOVERED, [element, None, None], context))
+        parents = {}
+        if tab is not None and tab != context:
+            parents = {f["context"]: f["parent"] for f in self.frames(tab)}
+        while point:
+            point = json.loads(point)
+            cover = point.get("cover")
+            if cover:
+                under = cover_text(cover)
+                if cover.get("dialog"):
+                    under += f"; a dialog is open: {cover_text(cover['dialog'])}"
+                raise BrowserError(
+                    f"covered: the element is under {under}; nothing was sent. "
+                    "Dismiss or handle what covers it, then try again"
+                )
+            parent = parents.get(context)
+            if parent is None:
+                return
+            holder = self.frame_elements(parent).get(context)
+            if holder is None:
+                return  # its element is out of reach (in a shadow root)
+            point = remote_value(
+                self.call(UNCOVERED, [holder[0], point["x"], point["y"]], parent)
             )
+            context = parent
 
     def click(self, context, element):
         self.call(

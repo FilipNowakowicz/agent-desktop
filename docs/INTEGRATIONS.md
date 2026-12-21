@@ -5,7 +5,8 @@ local MCP tools. No model or cloud service is required by the runtime itself.
 
 ## MCP
 
-Run the stdio server with `uv run agent-desktop-mcp`. It exposes session lifecycle,
+Run the stdio server with `agent-desktop-mcp` (installed with `uv tool install`, as in the
+README) or `uv run agent-desktop-mcp` in a checkout. It exposes session lifecycle,
 launch, windows, PNG images with dimensions, input, accessibility, the Firefox
 bridge and handoffs through the same core: 17 tools by default, listed in the
 [desktop guide](USAGE.md#mcp-tools). On 2026-11-26 twelve rarely chosen tools

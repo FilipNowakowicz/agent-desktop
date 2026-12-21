@@ -1,0 +1,26 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
+version may change commands, tool arguments or replies.
+
+## 0.1.0 - 2026-12-21
+
+First tagged release. Experimental, Linux only.
+
+- Private headless desktops (labwc) that an agent drives over MCP or the CLI:
+  launch, windows, screenshots, keyboard, pointer, waits and guarded step sequences.
+- Accessibility (AT-SPI) inspection and actions.
+- A Firefox bridge that finds, clicks, fills and reads page elements, including
+  inside iframes.
+- Watching a session, taking it over for a login, and profiles that keep logins.
+- Host sessions on your own screen, only after you approve each one.
+  `agent-desktop firefox-bridge` lets you opt in to page access in your own Firefox.
+
+Known limits:
+
+- Sessions run as your user with your files and network. They are not a sandbox.
+- Supported installations are Nix and Ubuntu 24.04. Fedora and Arch run in CI only.
+- Stock wlroots 0.19.3 and 0.20.2 sometimes fail to map X11 windows. The Nix runtime
+  carries the repair; the Ubuntu packages do not.
+- An application that describes nothing over accessibility needs screenshots and
+  coordinates.

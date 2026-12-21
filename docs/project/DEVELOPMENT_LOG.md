@@ -5,6 +5,22 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-21 — First tagged release, 0.1.0 (#252)
+
+- `uv tool install git+…@v0.1.0` and the runtime flake by tag replace the checkout in
+  the README. The package needs no files from the repository.
+- `release.yml`: a `v*` tag builds, installs the wheel on a clean Ubuntu 24.04 runner
+  without a checkout, runs `doctor --smoke`, and creates the GitHub release from
+  `CHANGELOG.md`. `checks.yml` runs its matrix on the same tag.
+- PyPI is prepared but off: it needs the maintainer to register a trusted publisher.
+
+Validation: `uv build` and `twine check --strict`; the wheel installed with
+`uv tool install` outside the checkout passed `doctor --smoke` on NixOS. Full desktop
+suite of the branch below this one, on the build worker with five modules at a time and
+Chromium and LibreOffice present: 64 of 66 modules OK. `test_takeover_long_steps`
+missed its 1.0 s bound by 0.09 s and passed when run alone. `test_mixed_workflow`
+failed two Chromium upload tests, also when run alone.
+
 ## 2026-12-21 — desktop_browser reaches iframes (#246)
 
 Support chat widgets, payment and login forms often live in an iframe, which

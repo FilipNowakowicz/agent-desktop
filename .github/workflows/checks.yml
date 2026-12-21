@@ -136,7 +136,11 @@ jobs:
               base-devel meson ninja curl patchelf glslang vulkan-headers hwdata
             versions: pacman -Q labwc foot grim wayvnc wlr-randr dbus xorg-xwayland xterm zenity mousepad libreoffice-fresh
     name: runtime (${{ matrix.name }})
-    container: ${{ matrix.image }}
+    # Arch's labwc has the cap_sys_nice file capability, and a container without it
+    # refuses to run the program at all.
+    container:
+      image: ${{ matrix.image }}
+      options: --cap-add=SYS_NICE
     env:
       XDG_RUNTIME_DIR: /tmp/runtime
     steps:

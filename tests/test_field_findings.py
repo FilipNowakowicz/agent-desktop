@@ -24,7 +24,7 @@ def bridged_worker(home):
     bridge = mock.Mock()
     bridge.target.return_value = "context"
     bridge.find.return_value = {"count": 1, "items": []}
-    bridge.element.return_value = ({"sharedId": "e"}, {})
+    bridge.element.return_value = ({"sharedId": "e"}, {}, "context")
     bridge.call.return_value = {"type": "string", "value": '{"items": []}'}
     worker.browser = (bridge, lambda: None)
     worker.attach_browser = mock.Mock(return_value=True)

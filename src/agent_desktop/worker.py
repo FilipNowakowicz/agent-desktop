@@ -1687,6 +1687,7 @@ class Worker:
             "text": request.get("text"),
             "exact": request.get("exact") is True,
             "within": request.get("within"),
+            "frame": request.get("frame"),
         }
         try:
             if action not in BROWSER_ACTIONS:
@@ -1838,18 +1839,10 @@ class Worker:
                 found = bridge.find(context, **target)
                 return {**found, **bridge.challenge(context)}
             if action == "text":
-                text = bridge.call(
-                    "(s) => (s ? document.querySelector(s) : document.body)"
-                    "?.innerText ?? null",
-                    [request.get("selector")],
-                    context,
-                )
-                text = browser.remote_value(text)
-                if text is None:
-                    raise ValueError("No element matches that selector")
                 return {
-                    "text": text[: browser.MAX_TEXT],
-                    "truncated": len(text) > browser.MAX_TEXT,
+                    **bridge.read_text(
+                        context, request.get("selector"), request.get("frame")
+                    ),
                     **self.page_state(bridge, context),
                     **bridge.challenge(context),
                 }
@@ -1907,25 +1900,27 @@ class Worker:
                         }
                     self.pause(0.2)
             if action in ("click", "fill", "select"):
-                element, described = bridge.element(context, **target)
+                # where: the document that holds the element, the tab's own or
+                # one of its frames. The element's own calls and input go there.
+                element, described, where = bridge.element(context, **target)
                 if described.get("disabled"):
                     raise ValueError(f"The element is disabled: {described}")
                 toggle_before = None
                 point, via_label = element, False
                 if action == "click":
-                    point, via_label = bridge.click_point(context, element)
+                    point, via_label = bridge.click_point(where, element)
                 if action in ("click", "fill"):
-                    bridge.uncovered(context, point)
+                    bridge.uncovered(where, point, context)
                 if action == "click":
                     try:
                         toggle_before = browser.remote_value(
-                            bridge.call(TOGGLE_STATE, [element], context)
+                            bridge.call(TOGGLE_STATE, [element], where)
                         )
                     except Exception:
                         # Optional evidence: a failed read must not stop the click.
                         toggle_before = None
                     mutation_started = True
-                    bridge.click(context, point)
+                    bridge.click(where, point)
                 elif action == "fill":
                     value = request.get("value")
                     if not isinstance(value, str) or len(value) > 2000:
@@ -1933,8 +1928,8 @@ class Worker:
                             "fill needs a value of at most 2000 characters"
                         )
                     mutation_started = True
-                    bridge.click(context, element)
-                    bridge.keys(context, value, select_all=True)
+                    bridge.click(where, element)
+                    bridge.keys(where, value, select_all=True)
                 else:
                     option = request.get("value")
                     mutation_started = True
@@ -1945,11 +1940,13 @@ class Worker:
                         "{bubbles: true})); e.dispatchEvent(new Event('change', "
                         "{bubbles: true})); return m.text.trim(); }",
                         [element, option],
-                        context,
+                        where,
                     )
                     if browser.remote_value(chosen) is None:
                         raise ValueError(f"No option {option!r}: {described}")
                 result = {"element": described, "delivered": True, "context": context}
+                if where != context:
+                    result["frame"] = described.get("frame")
                 if via_label:
                     result["via_label"] = (
                         "the element is off-screen (visually hidden), so its "
@@ -1961,7 +1958,7 @@ class Worker:
                         "(e) => e.isConnected ? JSON.stringify({value: e.type === "
                         "'password' ? undefined : e.value, checked: e.checked}) : null",
                         [element],
-                        context,
+                        where,
                     )
                     state = self.page_state(bridge, context)
                     after = browser.remote_value(after)
@@ -1977,7 +1974,7 @@ class Worker:
                     if isinstance(toggle_before, str):
                         # A label or switch click can be delivered and change nothing.
                         toggle_after = browser.remote_value(
-                            bridge.call(TOGGLE_STATE, [element], context)
+                            bridge.call(TOGGLE_STATE, [element], where)
                         )
                         toggle = {"before": toggle_before, "after": toggle_after}
                         toggle["changed"] = toggle_after != toggle_before
@@ -2093,7 +2090,7 @@ class Worker:
                     "(matches are not listed, since they may hold the value)"
                 )
             try:
-                element, _ = bridge.element(context, **target)
+                element, _, where = bridge.element(context, **target)
             except browser.BrowserError:
                 # The page changed after the count: never pass on the match list.
                 raise ValueError(
@@ -2104,7 +2101,7 @@ class Worker:
                     "(e) => (e instanceof HTMLInputElement || e instanceof "
                     "HTMLTextAreaElement) ? e.value : e.innerText",
                     [element],
-                    context,
+                    where,
                 )
             )
             if not isinstance(value, str):
@@ -2245,13 +2242,13 @@ class Worker:
             count = bridge.find(context, **target)["count"]
             if count != 1:
                 raise ValueError(f"{count} visible elements match; save needs one")
-            element, _ = bridge.element(context, **target)
+            element, _, where = bridge.element(context, **target)
             value = browser.remote_value(
                 bridge.call(
                     "(e) => (e instanceof HTMLInputElement || e instanceof "
                     "HTMLTextAreaElement) ? e.value : e.innerText",
                     [element],
-                    context,
+                    where,
                 )
             )
         else:
@@ -4678,7 +4675,7 @@ def person_firefox_bridge(env):
 BROWSER_STEP_KEYS = {
     *("action", "url", "selector", "text", "exact", "value", "tab", "new_tab"),
     *("gone", "timeout", "within", "seconds", "context", "source", "site"),
-    *("to_file", "to_command", "reveal", "overwrite"),
+    *("to_file", "to_command", "reveal", "overwrite", "frame"),
 }
 BIDI_LISTENING = re.compile(r"WebDriver BiDi listening on (ws://127\.0\.0\.1:[0-9]+)")
 FIREFOX_NAMES = ("firefox", "firefox-esr", "firefox-devedition", "firefox-nightly")

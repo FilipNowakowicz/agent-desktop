@@ -5,6 +5,38 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-21 — desktop_browser reaches iframes (#246)
+
+Support chat widgets, payment and login forms often live in an iframe, which
+`find` didn't search (#246, and an agent filing a support request today). Now:
+
+- `Browser.frames` lists the tab's document and its shown child browsing
+  contexts (`browsingContext.getTree` with `root`), depth first, at most 20.
+  Each document's frame elements are read by a script whose `contentWindow`
+  values BiDi serialises as context ids, so a frame whose element is hidden is
+  skipped with its children.
+- `FIND` runs in each of them. Items from a frame carry `frame` (`f1`, kept per
+  context while it lives) and `frame_url` without query or fragment. A match in
+  two frames is ambiguous and the error names both frames. `frame` (MCP, steps,
+  CLI `--frame`) limits a search to one frame or `top`.
+- `Browser.element` returns the frame's context with the reference. Clicks,
+  keys, the toggle reads and the observation use that context (Firefox places
+  an element-origin pointer move in a child context correctly, cross-origin
+  too, probed with Firefox 162 before writing this).
+- `UNCOVERED` returns its point, and checks a point inside a frame element.
+  `uncovered` walks up from the frame, so a dialog over the frame in the
+  enclosing page refuses the click as `covered:`.
+- `text` with a selector searches the page and then its frames; without one,
+  frames' texts follow under `frames`, within the same 8000 characters.
+
+Validation: `ruff check` and `ruff format --check`. Unit tests that mock the
+bridge (`test_secret_text`, `test_delivery`, `test_field_findings`, `test_save`,
+`test_completion_targets`, `test_step_checks`, `test_mcp`): 61 tests, OK. With
+the labwc/foot/grim/wtype/wlrctl/dbus/at-spi2-core nix shell, the new
+`tests/test_browser_frames.py` (3 tests: same- and cross-origin fill, click and
+text with a hidden third frame; a token in a frame hidden by find and moved by
+send; a dialog over the frame refuses a fill in either frame), OK.
+
 ## 2026-12-17 — Click hidden controls through their label; show the take command first
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

@@ -297,9 +297,26 @@ hit lies inside a dialog (`dialog`, `role=dialog` or `alertdialog`,
 `aria-modal`), the dialog is named; when it is a backdrop, an open dialog
 elsewhere on the page is named after it, for example
 `covered: the element is under div.backdrop; a dialog is open: div[role=dialog]
-("Security check") "Remind me later"`. Elements inside an iframe are not
-reached: `find` and `wait` see only the top document, so a form a portal renders
-in a frame needs a screenshot with coordinates or `desktop_ui`. `desktop_browser` has no key action: an
+("Security check") "Remind me later"`.
+
+**Frames.** `find`, `wait`, `text`, `click`, `fill`, `select`, `save` and `send`
+also search the tab's iframes, same-origin and cross-origin alike (support chat
+widgets, payment and login forms). A frame whose element is hidden (`display:
+none`, zero size) is skipped with its own frames, and at most 20 documents are
+searched per tab (`frames_not_searched` counts the rest). An item from a frame
+has `frame`, a short name such as `f1` that stays the frame's while it exists,
+and `frame_url` without its query or fragment. Its `selector` is unique within
+that frame. The same match in two frames is ambiguous: nothing is sent, and the
+error lists both frames. Pass `frame` (`"f1"`, or `"top"` for the page itself;
+CLI `--frame`) to search only one. `within` stays inside one frame. `text` with
+a selector returns the first match, in the page and then in the frames in
+order, and names its frame. `text` without one adds each frame's text under
+`frames` after the page's own. A click or fill in a frame is also refused as
+`covered:` when something in an enclosing document, such as a cookie dialog,
+lies over the frame where the click would land. Replies keep the tab's url,
+title and `context`, plus the `frame` that was acted in. The secret rules are
+the same in a frame: `find` hides credential-like text, and `send` refuses
+ambiguous matches without listing them. `desktop_browser` has no key action: an
 attempt with `key`, `press` or `type` is refused with a pointer to `desktop_key`,
 `fill` and `desktop_type`, and in `steps` it is refused before any step runs. Replies carry the page url and title and the element's value afterwards,
 never a password's. A click on a checkbox, radio button or switch (`role=switch`,

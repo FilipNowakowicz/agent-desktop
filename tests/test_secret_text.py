@@ -146,12 +146,17 @@ def bridge_with(items, cover=None):
 
     def call(function, arguments, context, ownership="none"):
         if function == browser.UNCOVERED:
-            value = json.dumps(cover)
+            value = json.dumps({"x": 1, "y": 1, "cover": cover})
         else:
             value = json.dumps({"count": len(items), "items": items})
         return {"type": "string", "value": value}
 
+    def command(method, params, **_):
+        # A tab without frames.
+        return {"contexts": [{"context": params["root"], "children": []}]}
+
     bridge.call = call
+    bridge.command = command
     return bridge
 
 

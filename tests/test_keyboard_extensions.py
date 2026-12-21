@@ -25,7 +25,8 @@ class KeyboardExtensionTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         bridge = mock.patch(
-            "agent_desktop.worker.person_firefox_bridge", return_value=None
+            "agent_desktop.worker.person_firefox_bridge_profile",
+            return_value=(None, None),
         )
         bridge.start()
         self.addCleanup(bridge.stop)

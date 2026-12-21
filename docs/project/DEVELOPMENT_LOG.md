@@ -40,6 +40,48 @@ The full desktop suite on the build worker (`on-worker run -n iframes-suite`,
 the nix shell above plus `nixpkgs#firefox`): 566 tests in 780 s, OK (57 skipped:
 the shell lacked optional tools other runs had).
 
+## 2026-12-21 — Opting in to a BiDi port on the person's own Firefox
+
+In a host session today the person's Firefox had no BiDi port, so the agent
+filed a support request by screenshots and coordinates, and was often refused
+while the person used the computer. What it takes to open the port, checked
+against Mozilla's Remote Agent docs and Firefox 162:
+
+- Only `--remote-debugging-port` starts the remote agent; no preference or
+  environment variable does. It listens on loopback only, without
+  authentication; requests with an `Origin` header (web pages) or a
+  non-loopback `Host` are refused by default.
+- `navigator.webdriver` is `true` on every page whenever the port is open, with
+  no client connected (a headless Firefox reported it from a page's own
+  script). USAGE.md said only while a bridge session is connected; corrected.
+- Unless `remote.prefs.recommended` is false, Firefox applies its automation
+  preferences at start: Safe Browsing, tracking protection, the popup blocker,
+  app and extension updates and credit card autofill are off. They are set on
+  the default branch, so a profile's `prefs.js` after quitting showed none of
+  them, but they hold for the whole run.
+
+So the port is opened on demand, never by the agent:
+
+- `agent-desktop firefox-bridge status|setup|launch` (`firefox_bridge.py`).
+  `setup` appends the preference to the default profile's `user.js` and refuses
+  a linked or read-only one (Home Manager), naming the Home Manager setting.
+  `launch` starts `firefox --remote-debugging-port=0` detached, refuses while
+  Firefox runs without a port or before `setup`, and waits for
+  `WebDriverBiDiServer.json` and a listening port.
+- The host reply's `browser.detail` now gives the agent these commands to offer,
+  and `browser.prefs` warns when the port is open with the automation
+  preferences on. `worker.listening_bridge` reads one profile's port file.
+
+Validation: `ruff check` and `ruff format --check`; `tests/test_firefox_bridge.py`
+(7 tests with a stand-in `firefox` that takes the profile lock and listens),
+`tests/test_keyboard_extensions.py` (3), OK. Against the maintainer's real
+profile, read only: `status` reports it running without a port, `setup` refuses
+the Home Manager `user.js`, and `launch` refuses the running Firefox; nothing
+was written or started. A real Firefox in a throwaway home inside the agent
+sandbox reported "already running" and never opened a profile, so `launch` was
+not run against a real Firefox there; `test_host.py`'s person-Firefox test
+covers the port file and the bridge with a real one.
+
 ## 2026-12-17 — Click hidden controls through their label; show the take command first
 
 From the [2026-12-17 usage review](../trials/2026-12-17-mail-dashboards-and-consoles.md):

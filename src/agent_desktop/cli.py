@@ -300,6 +300,16 @@ def main():
     )
     hosting.add_argument("reason", nargs="?", help="for request")
     hosting.add_argument("--minutes", type=float, default=15)
+    bridging = sub.add_parser(
+        "firefox-bridge",
+        help="opt in to a BiDi port on your own Firefox for host sessions",
+    )
+    bridging.add_argument(
+        "action",
+        choices=("status", "setup", "launch"),
+        help="status: port and prefs; setup: keep Safe Browsing and the like on "
+        "under the port (user.js); launch: start Firefox with a port",
+    )
     tracing = sub.add_parser(
         "trace", help="recent actions: target, focus and outcome, no typed text"
     )
@@ -463,6 +473,10 @@ def main():
                     result = request_host(args["reason"] or "", args["minutes"])
             else:
                 result = host_status()
+        elif command == "firefox-bridge":
+            from . import firefox_bridge
+
+            result = getattr(firefox_bridge, args["action"])()
         elif command == "trace":
             result = trace(args["session"], args["limit"])
         elif command == "destroy":

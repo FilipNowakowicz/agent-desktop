@@ -1704,9 +1704,10 @@ class Worker:
             if action == "start" and host:
                 if not self.attach_browser():
                     raise ValueError(
-                        "The person's Firefox has no WebDriver BiDi port. Ask them "
-                        "to restart it with --remote-debugging-port=0; the agent "
-                        "never restarts their browser."
+                        "The person's Firefox has no WebDriver BiDi port. They can "
+                        "opt in: quit Firefox and run `agent-desktop firefox-bridge "
+                        "launch` (after `agent-desktop firefox-bridge setup` once); "
+                        "the agent never restarts their browser."
                     )
                 self.browser[0].deadline = request.get("deadline")
                 return {"tabs": self.browser[0].tabs()[1]}
@@ -4645,6 +4646,12 @@ def person_firefox_bridge(env):
     """The BiDi WebSocket of the person's running Firefox, if it was started
     with --remote-debugging-port (Firefox writes WebDriverBiDiServer.json into
     the profile while listening)."""
+    return person_firefox_bridge_profile(env)[0]
+
+
+def person_firefox_bridge_profile(env):
+    """(WebSocket url, profile folder) of the person's listening Firefox, or
+    (None, None)."""
     home = Path(env.get("HOME") or Path.home())
     # MOZ_APP_DATA, when set, is where this person's Firefox keeps profiles.
     roots = (
@@ -4657,17 +4664,26 @@ def person_firefox_bridge(env):
         if root and Path(root).is_dir():
             found += Path(root).glob("*/WebDriverBiDiServer.json")
     for path in sorted(found, key=lambda p: p.stat().st_mtime, reverse=True):
-        try:
-            data = json.loads(path.read_text())
-        except (OSError, ValueError):
-            continue
-        port = data.get("ws_port") or data.get("port")
-        host = data.get("ws_host") or data.get("host") or "127.0.0.1"
-        if isinstance(port, int) and host in ("127.0.0.1", "localhost", "::1"):
-            with socket.socket() as probe:
-                probe.settimeout(0.5)
-                if probe.connect_ex(("127.0.0.1", port)) == 0:
-                    return f"ws://127.0.0.1:{port}"
+        url = listening_bridge(path)
+        if url:
+            return url, path.parent
+    return None, None
+
+
+def listening_bridge(path):
+    """The WebSocket named in a profile's WebDriverBiDiServer.json, if a
+    loopback port is listening there now (a crashed Firefox leaves the file)."""
+    try:
+        data = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+    port = data.get("ws_port") or data.get("port")
+    host = data.get("ws_host") or data.get("host") or "127.0.0.1"
+    if isinstance(port, int) and host in ("127.0.0.1", "localhost", "::1"):
+        with socket.socket() as probe:
+            probe.settimeout(0.5)
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                return f"ws://127.0.0.1:{port}"
     return None
 
 

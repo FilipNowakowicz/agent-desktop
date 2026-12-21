@@ -129,8 +129,8 @@ keyboard input, and closing it ends the session.
 
 ## Use it from an agent
 
-Any client that supports local stdio MCP servers can use the desktop. From a
-checkout, point the client at the server:
+Any client that supports local stdio MCP servers can use the desktop. Point
+the client at the server:
 
 ```json
 {

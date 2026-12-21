@@ -186,7 +186,7 @@ persisted across sessions. Current benchmarks do not establish a general
 reliability or performance advantage over other runtimes. The X11 mapping
 failure is fixed by a local wlroots patch; the upstream proposal,
 [wlroots!5477](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/5477),
-was closed unmerged.
+was closed unmerged, and wlroots 0.20.3 has an equivalent fix.
 
 ## Research
 

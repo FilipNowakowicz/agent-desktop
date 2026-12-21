@@ -24,7 +24,12 @@ case "$(patchelf --print-needed "$compositor")" in
         checksum=a6ff89b64ea15e424d1b0db4a22145fccf5ec2ff2e7b8af0fa35e2ac8975986f ;;
     *) echo "Unsupported labwc library ABI" >&2; exit 1 ;;
 esac
-if [ "$(pkg-config --modversion "wlroots-$abi")" != "$version" ]; then
+installed=$(pkg-config --modversion "wlroots-$abi")
+if [ "$abi" = 0.20 ] && [ "$(printf '%s\n' 0.20.3 "$installed" | sort -V | head -1)" = 0.20.3 ]; then
+    echo "wlroots $installed already has this fix; no repair is needed" >&2
+    exit 1
+fi
+if [ "$installed" != "$version" ]; then
     echo "This repair requires the wlroots $version development package" >&2
     exit 1
 fi

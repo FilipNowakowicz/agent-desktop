@@ -5,7 +5,9 @@ Status: submitted 2026-10-08 as
 from `filip.nowakowicz/wlroots:xwm-map-at-associate` (one commit on master
 `c5c57cd3`, `xwayland/xwm.c` +6). Fork permission came from
 [freedesktop/freedesktop#4178](https://gitlab.freedesktop.org/freedesktop/freedesktop/-/work_items/4178).
-It was closed unmerged on 2026-10-14. The description below was submitted with a
+It was closed unmerged on 2026-10-14. wlroots 0.20.3 (2026-12-15) contains an equivalent
+fix, "xwayland/xwm: fix association/map race" (from master `08a9f9f1`), so only 0.19.3 and
+0.20.2 still need the patch. The description below was submitted with a
 short test plan added.
 
 Retire the local patch once a packaged wlroots release contains an equivalent

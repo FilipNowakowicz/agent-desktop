@@ -93,7 +93,7 @@ agent-desktop doctor --smoke  # create, capture and destroy a test session
 ```
 
 Stock wlroots 0.19.3 and 0.20.2 have a reproduced intermittent X11 mapping failure.
-See the optional [project-local runtime repair](https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/README.md) when using
+wlroots 0.20.3 has the fix. See the optional [project-local runtime repair](https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/README.md) when using
 those versions. A passing smoke check does not establish sustained reliability.
 
 Runtime paths can be set with `--labwc`, `--grim` or corresponding

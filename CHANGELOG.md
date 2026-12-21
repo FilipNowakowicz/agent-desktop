@@ -21,6 +21,6 @@ Known limits:
 - Sessions run as your user with your files and network. They are not a sandbox.
 - Supported installations are Nix and Ubuntu 24.04. Fedora and Arch run in CI only.
 - Stock wlroots 0.19.3 and 0.20.2 sometimes fail to map X11 windows. The Nix runtime
-  carries the repair; the Ubuntu packages do not.
+  carries the repair, and wlroots 0.20.3 has the fix.
 - An application that describes nothing over accessibility needs screenshots and
   coordinates.

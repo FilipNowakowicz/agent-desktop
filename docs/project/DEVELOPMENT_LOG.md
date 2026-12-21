@@ -19,7 +19,8 @@ Validation: `uv build` and `twine check --strict`; the wheel installed with
 suite of the branch below this one, on the build worker with five modules at a time and
 Chromium and LibreOffice present: 64 of 66 modules OK. `test_takeover_long_steps`
 missed its 1.0 s bound by 0.09 s and passed when run alone. `test_mixed_workflow`
-failed two Chromium upload tests, also when run alone.
+failed two Chromium upload tests, also when run alone; `main` before these changes
+fails the same two.
 
 ## 2026-12-21 — desktop_browser reaches iframes (#246)
 

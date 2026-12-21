@@ -36,6 +36,9 @@ the labwc/foot/grim/wtype/wlrctl/dbus/at-spi2-core nix shell, the new
 `tests/test_browser_frames.py` (3 tests: same- and cross-origin fill, click and
 text with a hidden third frame; a token in a frame hidden by find and moved by
 send; a dialog over the frame refuses a fill in either frame), OK.
+The full desktop suite on the build worker (`on-worker run -n iframes-suite`,
+the nix shell above plus `nixpkgs#firefox`): 566 tests in 780 s, OK (57 skipped:
+the shell lacked optional tools other runs had).
 
 ## 2026-12-17 — Click hidden controls through their label; show the take command first
 

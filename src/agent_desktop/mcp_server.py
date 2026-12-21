@@ -692,7 +692,8 @@ def desktop_browser(
     instead (a login), it says so and saves nothing.
 
     On a host session it uses the person's own Firefox, if they started it with
-    --remote-debugging-port ("start" only connects): read any tab, but open
+    --remote-debugging-port, e.g. by `agent-desktop firefox-bridge launch`
+    ("start" only connects): read any tab, but open
     your own with new_tab (it opens in the background) and act only there, or
     in a tab they name. This does not move their pointer or keyboard. Without
     a BiDi port, "open" with new_tab still opens an http(s) url as a new tab
@@ -906,8 +907,9 @@ def desktop_request_host(reason: str, minutes: float = 15) -> dict:
     tools until it expires (minutes, at most 240) or you destroy it.
     Applications you launch there stay open afterwards. Your input pauses while
     the user is typing or moving the mouse. "browser" says whether
-    desktop_browser can use their own Firefox (it needs a WebDriver BiDi port),
-    and "keys" warns when an extension there (such as Tridactyl) takes key presses
+    desktop_browser can use their own Firefox (it needs a WebDriver BiDi port;
+    without one, its detail says how they can opt in, and you never restart
+    their Firefox yourself), "prefs" is a warning to pass on, and "keys" warns when an extension there (such as Tridactyl) takes key presses
     outside text fields as commands.
     If your client asked the user before this call, the session starts at once.
     If the call is refused before it runs (a client permission prompt that was

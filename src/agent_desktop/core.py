@@ -833,17 +833,34 @@ def host_minutes(minutes):
 def person_browser():
     """Whether desktop_browser can use the person's Firefox, known before approval,
     and any extension there that takes key presses as commands."""
+    from . import printed
     from .cookies import keyboard_extensions
-    from .worker import person_firefox_bridge
+    from .firefox_bridge import recommended_prefs_off
+    from .worker import person_firefox_bridge_profile
 
-    if person_firefox_bridge(os.environ):
+    url, profile = person_firefox_bridge_profile(os.environ)
+    if url:
         result = {"dom": True}
+        if not recommended_prefs_off(profile):
+            result["prefs"] = (
+                "Their Firefox runs with the port but without remote.prefs."
+                "recommended = false, so Safe Browsing, tracking protection and "
+                "the popup blocker are off until it restarts. Tell them once: "
+                f"`{printed.command('firefox-bridge', 'setup')}`, then restart "
+                "Firefox when convenient."
+            )
     else:
         result = {
             "dom": False,
             "detail": "The person's Firefox has no WebDriver BiDi port, so "
-            "desktop_browser cannot use it; screenshots and input still work. Only "
-            "they can restart it with --remote-debugging-port=0.",
+            "desktop_browser cannot use it; screenshots and input still work. "
+            "Never restart it yourself. If reading or driving pages would save "
+            "real work, tell them they can opt in: quit Firefox, then run "
+            f"`{printed.command('firefox-bridge', 'launch')}` (once before: "
+            f"`{printed.command('firefox-bridge', 'setup')}`). Their tabs come "
+            "back if session restore is on. While the port is open, pages see "
+            "navigator.webdriver and some sign-ins (Google) refuse; quitting and "
+            "starting Firefox as usual closes it.",
         }
     extensions = keyboard_extensions(os.environ)
     if extensions:

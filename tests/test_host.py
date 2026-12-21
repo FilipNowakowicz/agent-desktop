@@ -206,6 +206,10 @@ class HostTests(unittest.TestCase):
         # The person's Firefox, started with a BiDi port and its own profile.
         profiles = self.root / "mozilla"
         (profiles / "person").mkdir(parents=True)
+        # As firefox-bridge setup leaves it: Firefox keeps its own settings.
+        (profiles / "person/user.js").write_text(
+            'user_pref("remote.prefs.recommended", false);\n'
+        )
         page = self.root / "mine.html"
         page.write_text("<title>Their tab</title><button>Danger</button>")
         os.environ["MOZ_APP_DATA"] = str(profiles)

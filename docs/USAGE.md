@@ -467,10 +467,46 @@ roots are searched). The agent never starts or restarts it. It can read any
 tab, but opens its own tabs in the background (`open` with `new_tab`) and acts
 only there or in a tab named with `tab` or `context`; your current tab is left alone. This
 uses your logins and does not move your pointer or keyboard, so it works while
-you use the computer. While a bridge session is connected, pages can see
-`navigator.webdriver` and Firefox shows that it is remote-controlled. Any local
-process of the same user could also connect to the port while Firefox runs,
-like any other process of that user can control the session.
+you use the computer.
+
+**Opting in on your everyday Firefox.** Only the `--remote-debugging-port`
+command-line flag opens Firefox's BiDi port; no `about:config` preference or
+environment variable does. `agent-desktop firefox-bridge` helps you do it on
+demand rather than on every start:
+
+- `status` says whether your default profile's Firefox runs, with a port, and
+  whether its automation preferences are off.
+- `setup` (once) appends `user_pref("remote.prefs.recommended", false);` to the
+  profile's `user.js`. Without it, Firefox applies its automation preferences
+  for every run under the port: Safe Browsing, tracking protection, the popup
+  blocker and app and extension updates are off (set on the default branch, so
+  they never reach `prefs.js` and end with the run; read from Firefox 162's
+  `RecommendedPreferences.sys.mjs`). A `user.js` that is a link or read-only,
+  as Home Manager writes it, is never changed: set
+  `programs.firefox.profiles.<name>.settings."remote.prefs.recommended" = false;`
+  there instead.
+- `launch` starts Firefox with `--remote-debugging-port=0` (a random free port,
+  written to `WebDriverBiDiServer.json` in the profile). It refuses while
+  Firefox runs without a port, since a second start only opens a window in the
+  running one: quit Firefox first (session restore brings the tabs back). It
+  also refuses before `setup`. Nothing here quits or restarts your Firefox.
+
+What it costs while the port is open (until you quit Firefox and start it as
+usual):
+
+- **Who can connect.** Firefox listens on 127.0.0.1 only and has no
+  authentication. Web pages cannot connect: requests with an `Origin` header,
+  or with a `Host` other than a loopback address, are refused unless
+  `--remote-allow-origins` or `--remote-allow-hosts` say otherwise, so don't
+  pass those. Any local process can, though: every process of yours (which can
+  already read your profile), and also those of other users on the machine and
+  of containers sharing the host network. Firefox takes one BiDi session at a
+  time, so while an agent is connected others are refused. A random port only
+  hides it from a guess, not from a port scan.
+- **Sites see it.** Every page sees `navigator.webdriver` as `true` whenever the
+  port is open, connected or not (checked with Firefox 162), and Firefox marks
+  the window as remote-controlled. Some sign-ins (Google) and bot checks refuse
+  such a browser: sign in before launching under the port, or in a normal start.
 
 Without a BiDi port, `open` with `new_tab` still opens an `http` or `https` URL as a
 new tab of your running Firefox (`firefox --new-tab`, as a link from another app
@@ -795,6 +831,9 @@ the normal tools on your real desktop until the session expires (default 15
 minutes, at most 240) or is destroyed. Every reply to the request, including
 `pending`, has `browser.dom`: whether your Firefox runs with a BiDi port, so the
 agent knows before approval whether it can use your browser through the DOM.
+Without one, `browser.detail` gives the agent the `firefox-bridge` commands to
+offer you; with one but without `setup`, `browser.prefs` asks it to tell you
+that Safe Browsing and the like are off until Firefox restarts.
 If an extension in your default Firefox profile takes key presses outside text
 fields as commands (Tridactyl, Vimium, Vim Vixen or Surfingkeys, active in
 `extensions.json`), `browser.keys` names it and tells the agent to type only into a

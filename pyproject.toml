@@ -1,9 +1,21 @@
 [project]
 name = "agent-desktop"
-version = "0.0.1"
+version = "0.1.0"
 license = "MIT"
 license-files = ["LICENSE"]
-description = "Experiments for a private Linux desktop for existing agents"
+description = "Separate Linux desktops for AI agents, over MCP or a CLI, while you keep using your own screen"
+readme = "README.md"
+keywords = ["ai-agents", "computer-use", "mcp", "mcp-server", "wayland", "desktop-automation", "accessibility"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Desktop Environment",
+]
 requires-python = ">=3.12"
 dependencies = [
     "anyio>=4.15.1",
@@ -11,6 +23,12 @@ dependencies = [
     "mcp>=1,<2",
     "websockets>=15",
 ]
+
+[project.urls]
+Repository = "https://github.com/FilipNowakowicz/agent-desktop"
+Documentation = "https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/USAGE.md"
+Changelog = "https://github.com/FilipNowakowicz/agent-desktop/blob/main/CHANGELOG.md"
+Issues = "https://github.com/FilipNowakowicz/agent-desktop/issues"
 
 [build-system]
 requires = ["hatchling"]
@@ -22,6 +40,10 @@ agent-desktop-mcp = "agent_desktop.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_desktop"]
+
+# The source archive holds what is needed to build and test, not the trial records.
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/runtime", "/docs/*.md", "/CHANGELOG.md", "/uv.lock"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

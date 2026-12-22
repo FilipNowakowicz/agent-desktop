@@ -154,6 +154,15 @@ The full desktop suite on the build worker (`on-worker run -n iframes-suite`,
 the nix shell above plus `nixpkgs#firefox`): 566 tests in 780 s, OK (57 skipped:
 the shell lacked optional tools other runs had).
 
+## 2026-12-22 — The action trace keeps no page text or shifted characters
+
+Two gaps against "no typed text" in the trace: a failed browser call stored the first
+300 characters of its message, which can list the matching elements' text and field
+values, and `shift+S` was stored as written while `S` became `<character>`. Browser
+errors now keep their type and category, as stopped batches already did.
+
+Validation: two unit tests in `tests/test_trace.py` fail before and pass after.
+
 ## 2026-12-21 — Opting in to a BiDi port on the person's own Firefox
 
 In a host session today the person's Firefox had no BiDi port, so the agent

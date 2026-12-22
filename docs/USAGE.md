@@ -1359,8 +1359,9 @@ Each session records its recent actions in `trace.jsonl`: input, launch, focus,
 UI actions, screenshots, leases and takeover changes. Each record holds the
 controller, the arguments, the focused window before and after, the duration, and
 the outcome or error. Typed text and `set_text` values are recorded only as their
-length, single-character keys as `<character>`, and launches as the program name
-and argument count. Input a person sends during takeover is never recorded. The
+length, single-character keys (with or without Shift) as `<character>`, and launches
+as the program name and argument count. A failed `desktop_browser` call keeps only the
+kind of error, such as `ValueError: ambiguous`, since the message can quote the page. Input a person sends during takeover is never recorded. The
 file is kept under 1 MB and survives `destroy` until `prune`.
 
 ```sh

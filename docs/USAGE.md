@@ -98,7 +98,11 @@ is listed too.
 With accessibility, `--element NAME`, `--role ROLE` and `--text TEXT` wait for a
 matching UI element (e.g. a "Saved" label or a field containing a value), or for
 its disappearance with `--gone`, so an action's outcome can be verified without a
-screenshot. `--file ~/out.txt --contains Total` waits for a result file in the
+screenshot. `--element` searches names and `--text` searches text and values: a
+LibreOffice paragraph, for example, has text but no name. If the timeout passes with no
+match and a visible element has the words in the other place, `hint` names the argument
+to use (for a step's `expect`, `stopped.hint`). It does not quote the element, does not
+change what matches, and is left out when both arguments were given. `--file ~/out.txt --contains Total` waits for a result file in the
 session home (or an absolute path), and `--file ~/.config/App/app.conf --key
 section/key --value 4` for a setting in an INI-style file (GSettings keyfiles,
 `.conf`, `.ini`; GVariant type prefixes and quotes are ignored). These read the

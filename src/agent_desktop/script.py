@@ -278,7 +278,8 @@ def wait(timeout=10, **conditions):
         ),
     )
     if not result.get("satisfied"):
-        raise TimeoutError(f"wait {conditions} not met: {result.get('reason')}")
+        hint = f". {result['hint']}" if result.get("hint") else ""
+        raise TimeoutError(f"wait {conditions} not met: {result.get('reason')}{hint}")
     return result
 
 

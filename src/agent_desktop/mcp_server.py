@@ -527,6 +527,7 @@ def desktop_wait(
     Returns satisfied=false at the timeout (at most 120 s); when no window
     matched, open_windows lists the titles and app_ids that do exist, and
     exited_applications the launched applications that have ended (137: killed).
+    When no element matched, hint says if element and text were mixed up.
     """
     return core.wait(
         session,

@@ -1609,6 +1609,28 @@ class Worker:
                     {"context": self.browser[0].target(), "url": url},
                 )
             return self.browser[0]
+        # The installed Firefox, not the session's shim for it.
+        shims = str(self.root / "shims")
+        installed = shutil.which(
+            "firefox",
+            path=os.pathsep.join(
+                entry
+                for entry in self.env.get("PATH", "").split(os.pathsep)
+                if entry != shims
+            ),
+        )
+        if not installed:
+            raise ValueError(
+                "Firefox is not installed, or not on the session's PATH. "
+                "desktop_browser needs it; the other tools work without it. "
+                f"To install it, see {browser.FIREFOX_GUIDE}"
+            )
+        snap = (
+            f" {installed} starts the Firefox snap, which does not work in a "
+            f"private session. Install Mozilla's package: {browser.FIREFOX_GUIDE}"
+            if browser.snap_launcher(installed)
+            else ""
+        )
         launch = {
             "operation": "launch",
             "argv": ["firefox", "--remote-debugging-port=0", url or "about:blank"],
@@ -1625,11 +1647,16 @@ class Worker:
                 break
             if process.poll() is not None:
                 raise ValueError(
-                    "Firefox exited at once: it is probably already running in "
-                    "this session without the browser bridge. Close it and retry."
+                    f"Firefox exited at once (status {process.returncode})."
+                    + (
+                        snap
+                        or " If it is already running in this session without the "
+                        "browser bridge, close it and retry; otherwise its log "
+                        f"says why: {log}"
+                    )
                 )
             if time.monotonic() > deadline:
-                raise TimeoutError("Firefox did not open its BiDi port in 30 s")
+                raise TimeoutError("Firefox did not open its BiDi port in 30 s." + snap)
             time.sleep(0.2)
         self.browser = (browser.Browser(found.group(1)), process.poll)
         return self.browser[0]

@@ -5,6 +5,27 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — The window list names applications that have ended
+
+After #281 a failed window wait names exited applications, but an agent that listed the
+windows still saw only an empty list. `windows` now has `exited_applications`: pid,
+program name (no arguments), exit code and seconds since the end. When it is included:
+
+- **Failures always.** A non-zero status or a signal explains a missing window however
+  late the agent looks.
+- **Normal ends for 60 s.** An exit code of 0 can be a launcher that handed over or an
+  application that closed at once; later it is only history.
+- At most 10, newest first. A Firefox that the session quit itself for a login is left
+  out, since it would look like a crash.
+- The key is absent when there is nothing to list. `status` and the failed wait are
+  unchanged. The end is dated when the worker notices it, normally within 0.5 s but later
+  if it is busy with a long request.
+
+Validation: `tests/test_windows_exited.py`, with a real terminal killed in a private
+session and read through the worker and the CLI, and the listing rules without a desktop.
+All five tests fail on the old code. Not tested with an agent. Full suite and Checks
+matrix: see the pull request.
+
 ## 2026-12-22 — 0.2.0 prepared, first version for PyPI
 
 The minor version changes because `host start`, `host request` and `host approve` work

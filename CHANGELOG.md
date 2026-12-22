@@ -3,6 +3,12 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- **Added:** `desktop_windows` and `agent-desktop windows` list launched applications
+  that have ended, with exit code, in `exited_applications`: failures always, normal
+  ends for one minute.
+
 ## 0.2.0 - 2026-12-22
 
 The first version on [PyPI](https://pypi.org/project/agent-desktop/). To move there from

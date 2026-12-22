@@ -58,6 +58,15 @@ inside the private desktop remain native Wayland. Without `DISPLAY` (SSH, a
 container), `view` and `take` refuse before starting anything. Override optional tools with
 `--wayvnc`, `--viewer`, `AGENT_DESKTOP_WAYVNC` or `AGENT_DESKTOP_VIEWER`.
 
+`windows` (MCP: `desktop_windows`) also has `exited_applications` when launched
+applications have ended: `pid`, `command` (the program's name, without arguments),
+`exit_code` (negative for a signal: -9 is killed; a wrapper script reports 137) and
+`seconds_ago`. A failure stays listed for the rest of the session, since it explains a
+missing window however late you look. A normal end (exit code 0) is listed for one minute:
+it can be a launcher that handed over to another process, or an application that closed
+at once. At most 10 are listed, newest first. Firefox restarts made by the session for a
+person's login are left out; `status` lists every application.
+
 ## MCP tools
 
 The MCP server offers 17 tools by default: `desktop_create`, `desktop_destroy`,

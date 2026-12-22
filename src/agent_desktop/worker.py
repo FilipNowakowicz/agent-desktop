@@ -933,6 +933,12 @@ def lease_seconds_default():
     return min(max(seconds, 1.0), 3600.0)
 
 
+# `windows` lists an application that ended normally for this long, and at most
+# EXITED_LISTED ended applications.
+EXITED_RECENT_SECONDS = 60
+EXITED_LISTED = 10
+
+
 class Worker:
     held_since = None  # when keys were last held down
     bind_layout_cache = None
@@ -945,6 +951,8 @@ class Worker:
         self.bus = None
         self.compositor = None
         self.apps = {}
+        self.exits = {}  # application -> when its exit was noticed (monotonic)
+        self.quit_apps = set()  # pids this worker ended itself (a login's Firefox)
         self.viewer = None
         # A person may take control through an interactive VNC server; agent
         # operations are refused until control returns and a new screenshot is taken.
@@ -2873,6 +2881,38 @@ class Worker:
             time.sleep(0.02)
         self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
 
+    def note_exits(self):
+        """Collect exited applications, so they do not stay as zombies that still
+        look alive to a pid check, and remember when each was found to have ended."""
+        for app, process in self.apps.items():
+            if process.poll() is not None:
+                self.exits.setdefault(app, time.monotonic())
+
+    def exited_applications(self):
+        """Ended applications that explain a missing window, newest first.
+
+        A failure (non-zero status or signal) stays listed: the agent may look
+        much later. A normal end is listed only while recent: it can be a
+        launcher that handed over or an application that closed at once, but
+        later it is only history. Those this worker quit itself are left out."""
+        self.note_exits()
+        now = time.monotonic()
+        ended = [
+            {
+                "pid": process.pid,
+                "command": os.path.basename(process.args[0]),
+                "exit_code": process.returncode,
+                "seconds_ago": round(now - self.exits[app]),
+            }
+            for app, process in self.apps.items()
+            if app in self.exits
+            and process.pid not in self.quit_apps
+            and (process.returncode or now - self.exits[app] <= EXITED_RECENT_SECONDS)
+        ]
+        ended.reverse()  # Equal ages: the application launched last comes first.
+        ended.sort(key=lambda entry: entry["seconds_ago"])
+        return ended[:EXITED_LISTED]
+
     def tracked(self):
         processes = [
             self.bus,
@@ -3407,6 +3447,7 @@ class Worker:
     def stop_firefox(self, process, bridge=None):
         """Quit a Firefox and wait, so its profile is saved and unlocked.
         Returns whether it exited by itself (status 0) rather than being killed."""
+        self.quit_apps.add(process.pid)
         try:
             if bridge is not None:
                 bridge.command("browser.close", {}, timeout=10)
@@ -3873,7 +3914,11 @@ class Worker:
             }
         if operation == "windows":
             windows = self.toplevels.current()
-            return {"windows": self.with_workspaces(windows) if host else windows}
+            reply = {"windows": self.with_workspaces(windows) if host else windows}
+            exited = self.exited_applications()
+            if exited:
+                reply["exited_applications"] = exited
+            return reply
         if operation == "focus":
             window = request.get("window")
             if not isinstance(window, str):
@@ -4434,10 +4479,7 @@ class Worker:
                     break
                 self.trim_logs()
                 reap_orphans(self.tracked())
-                # Collect exited applications, so they do not stay as zombies
-                # that still look alive to a pid check.
-                for process in self.apps.values():
-                    process.poll()
+                self.note_exits()
                 if self.compositor.poll() is not None:
                     raise RuntimeError("Private compositor crashed")
                 if (

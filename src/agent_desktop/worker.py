@@ -1745,7 +1745,11 @@ class Worker:
         return False
 
     def no_firefox(self):
-        """Why no Firefox can be driven: none was started, or the last one ended."""
+        """Why no Firefox can be driven: none was started, or the last one ended.
+        A host session uses the person's own Firefox, which is not in `apps`."""
+        unstarted = 'No bridged Firefox; use action "start" first'
+        if self.info["mode"] == "host":
+            return unstarted
         self.note_exits()
         ended = [
             (self.exits[app], process.returncode)
@@ -1756,7 +1760,7 @@ class Worker:
             and BIDI_LISTENING.search(log.read_text(errors="replace"))
         ]
         if not ended:
-            return 'No bridged Firefox; use action "start" first'
+            return unstarted
         when, code = max(ended)
         return (
             f"No bridged Firefox: it ended with exit code {code}, "

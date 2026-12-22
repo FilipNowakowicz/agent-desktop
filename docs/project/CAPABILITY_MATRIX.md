@@ -119,10 +119,10 @@ Smallest reproducer, run 2026-11-11 against `6872f38` plus N1 on the managed run
 ```python
 session = core.create()["session"]
 record = operations.start(session, [{"action": "wait", "seconds": 30}], timeout=120)
-time.sleep(2)                         # state: running
+time.sleep(2)  # state: running
 os.kill(record["pid"], signal.SIGKILL)
-operations.status(session, record["operation_id"])["state"]   # delivery_unknown
-core.request(session, "key", "other-client", key="Return")    # LeaseHeld, 3597 s left
+operations.status(session, record["operation_id"])["state"]  # delivery_unknown
+core.request(session, "key", "other-client", key="Return")  # LeaseHeld, 3597 s left
 ```
 
 Expected behaviour: once `status` finds the runner gone, a temporary lease that the

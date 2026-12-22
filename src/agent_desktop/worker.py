@@ -471,10 +471,17 @@ EFFECT_OPERATIONS = (
 )
 TRACED_OPERATIONS = (*MUTATING_OPERATIONS, "screenshot", "lease", "take", "release")
 TRACE_FIELDS = (
-    *("x", "y", "to_x", "to_y", "dx", "dy", "button", "repeat", "modifiers"),
+    *("x", "y", "to_x", "to_y", "dx", "dy", "button", "count", "repeat", "modifiers"),
     *("window", "node", "action", "observation", "region", "scale", "force"),
 )
 TRACE_BYTES = 1024 * 1024
+# Toolkits join presses at one place into a double click when they come within
+# 400 ms (the GTK and Qt default; settings go down to about 100 ms). The pause
+# between the two presses of a double click is CLICK_HOLD + CLICK_GAP seconds.
+CLICK_HOLD = 0.02
+CLICK_GAP = 0.06
+# A double click this soon after another click would count as a third press.
+CLICK_APART = 0.5
 # Written by `take` before it queues behind the request in progress; waits in the
 # worker stop when they see it, so a person gets control within about 0.1 s.
 TAKE_REQUESTED = "take-requested"
@@ -965,6 +972,7 @@ class Worker:
         self.keysyms = None
         self.browser = None  # (BiDi connection, Firefox pid) once started
         self.restarted_browser = False
+        self.clicked_at = 0.0  # monotonic end of the latest click
         self.screenshot_at = 0.0  # monotonic start of the latest screenshot
         self.agent_tabs = set()  # host: Firefox tabs the agent opened
         self.stop = False
@@ -3601,6 +3609,22 @@ class Worker:
             raise RuntimeError("Private compositor has exited")
         return self.virtual_keyboard
 
+    def click(self, pointer, button, count):
+        """Press and release `count` times where the pointer is."""
+        if count > 1:
+            pause = self.clicked_at + CLICK_APART - time.monotonic()
+            time.sleep(max(0, pause))
+        for number in range(count):
+            if number:
+                pointer.sync()
+                time.sleep(CLICK_GAP)
+            pointer.button(button, True)
+            if count > 1:
+                pointer.sync()
+                time.sleep(CLICK_HOLD)
+            pointer.button(button, False)
+        self.clicked_at = time.monotonic()
+
     def drag(self, pointer, start, end, button):
         pointer.move(*start)
         pointer.sync()
@@ -4033,6 +4057,9 @@ class Worker:
             button = request.get("button", "left")
             if button not in BUTTONS:
                 raise ValueError("Unsupported mouse button")
+            count = request.get("count", 1)
+            if type(count) is not int or count not in (1, 2):
+                raise ValueError("count must be 1 (a click) or 2 (a double click)")
             names = ("x", "y", "to_x", "to_y") if operation == "drag" else ("x", "y")
             values = [request.get(name) for name in names]
             if not all(
@@ -4061,8 +4088,7 @@ class Worker:
                 pointer.move(*points[0])
                 if operation == "click":
                     pointer.sync()
-                    pointer.button(button, True)
-                    pointer.button(button, False)
+                    self.click(pointer, button, count)
             pointer.sync()
         elif operation == "type":
             text = request.get("text")

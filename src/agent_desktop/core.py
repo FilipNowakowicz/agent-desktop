@@ -1012,6 +1012,18 @@ def client_approves_host(environ=None):
     ) == "client"
 
 
+def write_host_request(path, request):
+    """Write the request in one step. A reader that found the file half written
+    would take it for no request: an answer would be lost, or another client's
+    request could take the place of the one the person is looking at."""
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex[:12]}")
+    try:
+        temporary.write_text(json.dumps(request))
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def request_host(reason, minutes=15, wait=50, client_approved=False):
     """Ask the person to let the agent use their own screen.
 
@@ -1097,7 +1109,7 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             # Shown to the person: allowing this ends that session.
             pending["ends_session"] = running
             pending["ends_session_until"] = manifest(running).get("expires_at")
-        path.write_text(json.dumps(pending))
+        write_host_request(path, pending)
         if notifies:
             # A separate process owns the notification, so this call can return.
             subprocess.Popen(
@@ -1182,7 +1194,7 @@ def answer_host(approve, minutes=None, start=False):
         if approve and minutes is not None:
             pending["minutes"] = host_minutes(minutes)
         pending["answer"] = "approved" if approve else "declined"
-        path.write_text(json.dumps(pending))
+        write_host_request(path, pending)
         return {
             "request": pending["id"],
             "answer": pending["answer"],
@@ -1717,7 +1729,7 @@ SETTLE_TIMEOUT_MS = 3000
 # Arguments each input step takes besides "action" and "expect". An unknown key
 # would otherwise be ignored, e.g. scroll {"direction": "up"} scrolling nothing.
 STEP_KEYS = {
-    "click": ("x", "y", "button"),
+    "click": ("x", "y", "button", "count"),
     "move": ("x", "y"),
     "drag": ("x", "y", "to_x", "to_y", "button"),
     "scroll": ("dx", "dy", "x", "y"),

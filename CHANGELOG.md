@@ -3,8 +3,15 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.2.0 - 2026-12-22
 
+The first version on [PyPI](https://pypi.org/project/agent-desktop/). To move there from
+an earlier install, run `uv tool install agent-desktop`; later, `uv tool upgrade
+agent-desktop`. If you let agents ask for your own screen, read the changes to `host
+start` and `host approve`.
+
+- **Added:** `count: 2` on a click is a double click, in `desktop_click`, `click` steps
+  in `desktop_actions` and `agent-desktop click --count 2`.
 - **Added:** a `screenshot` step in `desktop_actions` and `agent-desktop actions`, up to
   4 per call, so one call can show the screens on the way and not only the last. They
   are returned in step order, also when a later step fails. Only the last screen has an
@@ -21,6 +28,8 @@ version may change commands, tool arguments or replies.
   session. `host status` shows the waiting request.
 - A host session in the middle of a long request still counts as the running one.
   Before, a second could start beside it.
+- An approval given at the moment the request was being written is no longer lost, and
+  another client's request can no longer take its place at that moment.
 - With `AGENT_DESKTOP_HOST_APPROVAL=client`, a request made while another client's
   session runs also shows the normal prompt.
 

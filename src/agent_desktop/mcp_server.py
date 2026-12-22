@@ -894,18 +894,28 @@ def desktop_click(
     x: int,
     y: int,
     button: str = "left",
+    count: int = 1,
     observation: str | None = None,
     screenshot: bool = False,
 ) -> dict | list:
     """Click at x/y: coordinates in the screenshot whose observation is passed,
-    otherwise desktop pixels. Fails outside the desktop.
+    otherwise desktop pixels. Fails outside the desktop. count=2 is a double click,
+    e.g. to open a list row or select a word.
 
     With screenshot=true the reply also contains the screen once it has been still
     for 0.3 s (at most 3 s; "settled" says which), with its observation token,
     so no separate desktop_screenshot call is needed. Still means repainted, not
     necessarily finished: check that the result is what you expected.
     """
-    result = call(session, "click", x=x, y=y, button=button, observation=observation)
+    result = call(
+        session,
+        "click",
+        x=x,
+        y=y,
+        button=button,
+        count=count,
+        observation=observation,
+    )
     return looked(session, result, screenshot, observation)
 
 

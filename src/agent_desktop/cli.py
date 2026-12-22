@@ -383,6 +383,10 @@ def main():
                 operation.add_argument(
                     "--button", default="left", choices=("left", "middle", "right")
                 )
+            if command == "click":
+                operation.add_argument(
+                    "--count", type=int, default=1, choices=(1, 2), help="2: double"
+                )
         elif command == "type":
             operation.add_argument("text")
         elif command == "key":

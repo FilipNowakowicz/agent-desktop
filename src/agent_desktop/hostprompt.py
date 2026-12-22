@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from . import printed
+from .core import write_host_request
 
 
 def body(request):
@@ -75,7 +76,7 @@ def main():
     if current.get("id") != request["id"] or current.get("answer"):
         return
     current["answer"] = "approved" if chosen == "default" else "declined"
-    path.write_text(json.dumps(current))
+    write_host_request(path, current)
 
 
 if __name__ == "__main__":

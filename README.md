@@ -36,17 +36,18 @@ agents. It does not require a particular model or cloud service.
 Two parts are installed separately: the Python package, and the desktop runtime
 (compositor and capture tools) that Python packages cannot supply.
 
-You need `git`, `curl` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-On a fresh Ubuntu, `sudo apt-get install git curl` first. After installing uv, open
+You need `curl` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+On a fresh Ubuntu, `sudo apt-get install curl` first. After installing uv, open
 a new shell so that `~/.local/bin` is on your PATH.
 
 **1. The package.** uv downloads a suitable Python (3.12 or newer) if you have none:
 
 ```sh
-uv tool install git+https://github.com/FilipNowakowicz/agent-desktop@v0.1.2
+uv tool install agent-desktop
 ```
 
-This puts `agent-desktop` and `agent-desktop-mcp` on your PATH.
+This puts `agent-desktop` and `agent-desktop-mcp` on your PATH. `uv tool upgrade
+agent-desktop` installs a newer version.
 
 **2. The runtime.** Two paths are supported and tested in CI; see
 [runtime/INSTALL.md](https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/INSTALL.md):
@@ -55,7 +56,7 @@ This puts `agent-desktop` and `agent-desktop-mcp` on your PATH.
   server use it automatically:
 
   ```sh
-  nix build "github:FilipNowakowicz/agent-desktop/v0.1.2?dir=runtime/nix" \
+  nix build "github:FilipNowakowicz/agent-desktop/v0.2.0?dir=runtime/nix" \
     --out-link ~/.local/share/agent-desktop/runtime
   ```
 
@@ -65,7 +66,7 @@ This puts `agent-desktop` and `agent-desktop-mcp` on your PATH.
 - **Ubuntu 24.04** (the script installs packages, with `sudo` unless you are root):
 
   ```sh
-  curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.1.2/runtime/install-ubuntu.sh
+  curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.2.0/runtime/install-ubuntu.sh
   sh install-ubuntu.sh
   ```
 

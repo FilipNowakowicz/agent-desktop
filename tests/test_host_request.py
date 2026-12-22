@@ -71,6 +71,20 @@ class HostRequestTests(FakeDesktop):
         self.create.assert_not_called()
         self.popen.assert_not_called()
 
+    def test_a_reader_never_finds_a_request_half_written(self):
+        """Each write is a new file: one that is being read stays as it was."""
+        os.environ["WAYLAND_DISPLAY"] = "wayland-fake"
+        core.request_host("test", 1, wait=0)
+        with self.request_file().open() as asked:
+            self.assertEqual(core.answer_host(True)["answer"], "approved")
+            self.assertNotIn("answer", json.load(asked))
+        self.assertEqual(
+            json.loads(self.request_file().read_text())["answer"], "approved"
+        )
+        self.assertEqual(
+            [p.name for p in core.state_root().glob("*host-req*")], [core.HOST_REQUEST]
+        )
+
     def test_no_desktop_ignores_an_earlier_approval(self):
         os.environ["WAYLAND_DISPLAY"] = "wayland-fake"
         core.request_host("test", 1, wait=0)

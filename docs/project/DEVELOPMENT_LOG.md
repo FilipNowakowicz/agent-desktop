@@ -5,6 +5,28 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — Screenshots between the steps of a batch
+
+A batch returned only its last screen, so an agent that wanted to see a dialog on the
+way had to split it. `desktop_actions` and the CLI's `actions` now take `screenshot`
+steps (optional `region` and `scale`). Decisions:
+
+- **Bound.** At most 4 per run, refused before anything runs. MCP sends up to 4 MiB of
+  their PNGs, newest first and always the newest; the rest are named by path.
+- **Order.** `screenshots` lists them by step. Images come in that order, before the
+  final `screenshot=true` one.
+- **Failure.** Screenshots already taken are returned when a later step stops the run.
+  A capture that fails stops the run and is never `uncertain`, since it sends no input.
+- **Tokens.** Only the last screen of the reply has one.
+- **No blind approval.** The agent sees these images only after the run. So they do not
+  accept a new window for the next step, lift the "take a new screenshot" rule after a
+  person had control, or, on a host session, hide that the person used the computer.
+- Durable operations refuse the step: their record holds no images.
+
+Validation: the new and extended tests fail on the old code and pass now. With the
+"not seen yet" flag switched off, the takeover test and the host test fail, as they
+should. Not tested with an agent. Full suite and Checks matrix: see the pull request.
+
 ## 2026-12-22 — Each agent needs its own approval for the person's screen
 
 While a host session ran, `request_host` gave it to any local client that asked, and

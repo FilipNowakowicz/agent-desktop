@@ -571,6 +571,39 @@ and reports the step and reason. `wait` and `focus` steps expect a change and ta
 a new baseline. Popups and changes inside a window are not detected, so verify the result:
 `screenshot=true` appends the settled screen after the last step that ran.
 
+### Screenshots between steps
+
+A `{"action": "screenshot"}` step returns the screen at that point too, for example a
+file dialog before the next steps close it:
+
+```json
+[
+  {"action": "key", "key": "ctrl+o", "expect": {"title": "Open"}},
+  {"action": "screenshot"},
+  {"action": "type", "text": "/tmp/report.odt\n"},
+  {"action": "wait", "title": "report.odt"}
+]
+```
+
+- **Options.** `region` and `scale` as for `screenshot`. Without them it shows the whole
+  screen; over MCP at the scale of the screenshot you planned from. It is taken once the
+  screen is still, like `screenshot=true`.
+- **Number.** At most 4 in one call, plus the final `screenshot=true` one. More are
+  refused before anything runs.
+- **Order.** `screenshots` lists them by `step`. The MCP reply has the images in that
+  order, then the final screen; `image` is an entry's position. The CLI gives paths only.
+- **Size.** MCP sends up to 4 MiB of these PNGs, newest first and always the newest. An
+  entry that did not fit has `image_omitted` and its `path`.
+- **Failure.** If a later step stops the run, the screenshots already taken are returned.
+- **Tokens.** Only the last screen in the reply can have an `observation`: the final one,
+  or a `screenshot` step that ended the list. Later steps' coordinates stay in the
+  screenshot whose token you passed.
+- **Guards.** You have not seen these images while the run goes on, so they allow nothing:
+  a window that opened is still a surprise to the next input step (use `wait` or `expect`
+  for it), and after a person had control you must look first in a separate call.
+
+Durable operations (below) refuse this step.
+
 ### Guarded steps
 
 Any step can carry `expect`, conditions in `wait` form (title, app_id, gone,

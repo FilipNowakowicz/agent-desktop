@@ -399,7 +399,8 @@ def validate_actions(actions, kind):
     if not isinstance(actions, list) or not 1 <= len(actions) <= limit:
         raise core.DesktopError(f"actions must contain 1 to {limit} steps")
     allowed = (
-        core.SEQUENCE_ACTIONS
+        # No screenshot steps: a job's record holds no images.
+        tuple(a for a in core.SEQUENCE_ACTIONS if a != "screenshot")
         if kind == "actions"
         else (
             "start",

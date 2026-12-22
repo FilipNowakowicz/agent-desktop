@@ -175,11 +175,9 @@ INSTRUCTIONS = INSTRUCTIONS.replace(
 )
 mcp = FastMCP("Agent Desktop", instructions=INSTRUCTIONS)
 
-# After input with screenshot=true: capture once the screen has been still for
-# SETTLE_MS (blinking carets ignored), or after SETTLE_TIMEOUT_MS regardless.
-SETTLE_MS = 300
-SETTLE_TIMEOUT_MS = 3000
-
+# PNG bytes of screenshot steps sent in one reply (the newest first if not all
+# fit); the others are named by path only. The final screen is not counted.
+STEP_IMAGE_BYTES = 4 * 1024 * 1024
 
 # Each session's last whole-screen scale, for replies with no observation token.
 SCALES = {}
@@ -190,14 +188,14 @@ def looked(session, result, screenshot, observation=None):
     of the screenshot the input was planned from, or else the session's last."""
     if not screenshot:
         return result
-    scale = observation_scale(observation) if observation else SCALES.get(session, 1)
+    scale = look_scale(session, observation)
     try:
         capture = call(
             session,
             "screenshot",
             **({"scale": scale} if scale != 1 else {}),
-            settle_ms=SETTLE_MS,
-            settle_timeout_ms=SETTLE_TIMEOUT_MS,
+            settle_ms=core.SETTLE_MS,
+            settle_timeout_ms=core.SETTLE_TIMEOUT_MS,
             **({"changed_only": True} if LOOK_DELTA else {}),
         )
         picture = (
@@ -218,6 +216,37 @@ def looked(session, result, screenshot, observation=None):
         TextContent(type="text", text=json.dumps({**result, "screenshot": capture})),
         picture,
     ]
+
+
+def look_scale(session, observation):
+    """The scale of the screenshot input was planned from, else the session's last."""
+    return observation_scale(observation) if observation else SCALES.get(session, 1)
+
+
+def step_images(result):
+    """The pictures of a sequence's screenshot steps, in step order.
+
+    Notes in each entry of result["screenshots"] which image of the reply it is
+    ("image", from 1), or why it has none ("image_omitted")."""
+    entries = result.get("screenshots", [])
+    images, left = {}, STEP_IMAGE_BYTES
+    # Newest first: the latest screen matters most, and is always sent.
+    for position in reversed(range(len(entries))):
+        entry = entries[position]
+        try:
+            size = os.path.getsize(entry["path"])
+            if images and size > left:
+                entry["image_omitted"] = "the reply's image limit; open path to see it"
+                left = 0
+                continue
+            images[position] = Image(path=entry["path"]).to_image_content()
+            left -= size
+        except OSError as error:
+            entry["image_omitted"] = f"unreadable: {error}"
+    ordered = sorted(images)
+    for number, position in enumerate(ordered, 1):
+        entries[position]["image"] = number
+    return [images[position] for position in ordered]
 
 
 def observation_scale(observation):
@@ -565,8 +594,18 @@ def desktop_actions(
     With screenshot=true the reply ends with the screen after the last step run
     (also when the run stopped early), once it has been still for 0.3 s (at most
     3 s; "settled" says which).
+
+    To also see the screen on the way, e.g. a dialog before it closes, put up to 4
+    {"action": "screenshot"} steps (optional region and scale, as in
+    desktop_screenshot) between the others. Their images come in step order,
+    before the final one, and are kept when a later step stops the run;
+    "screenshots" lists each with its step. Plan further input from the last
+    screen only: earlier ones have no observation token, and coordinates of later
+    steps stay in the screenshot you passed. A screenshot step does not accept a
+    new window; put a wait step for its title before it.
     """
     try:
+        scale = look_scale(session, observation)
         result = core.run_actions(
             session,
             actions,
@@ -574,8 +613,18 @@ def desktop_actions(
             CONTROLLER,
             timeout,
             release_held=not screenshot,
+            look={
+                **({"scale": scale} if scale != 1 else {}),
+                **({"track": True} if LOOK_DELTA else {}),
+            },
         )
-        return looked(session, result, screenshot, observation)
+        images = step_images(result)
+        reply = looked(session, result, screenshot, observation)
+        if not images:
+            return reply
+        if isinstance(reply, dict):
+            return [TextContent(type="text", text=json.dumps(reply)), *images]
+        return [reply[0], *images, *reply[1:]]
     finally:
         if screenshot:
             core.release_held_keys(session, actions, CONTROLLER)

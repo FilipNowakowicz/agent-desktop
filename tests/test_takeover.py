@@ -182,6 +182,13 @@ class TakeoverTests(unittest.TestCase):
         # The agent must look before acting again.
         with self.assertRaisesRegex(core.DesktopError, "new screenshot"):
             core.request(self.session, "type", text="blind")
+        # A picture taken inside a sequence has not been seen by the agent yet.
+        blind = core.run_actions(
+            self.session,
+            [{"action": "screenshot"}, {"action": "type", "text": "blind"}],
+        )
+        self.assertEqual(blind["completed"], 1)
+        self.assertIn("new screenshot", blind["stopped"]["reason"])
         capture = core.request(self.session, "screenshot")
         fresh = capture["observation"]
         self.assertNotEqual(fresh, old)

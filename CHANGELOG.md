@@ -5,6 +5,10 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Added:** a `screenshot` step in `desktop_actions` and `agent-desktop actions`, up to
+  4 per call, so one call can show the screens on the way and not only the last. They
+  are returned in step order, also when a later step fails. Only the last screen has an
+  observation token.
 - **Security:** approval to use your own screen is now for one agent. Before, any
   other local client that asked, or that named the running session, could use it
   without a prompt. A second agent's request now has its own prompt, which says that

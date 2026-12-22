@@ -435,7 +435,9 @@ with the value on stdin, and its output is discarded, since a command could prin
 its input. The reply carries only `bytes`, `sha256`, the `exit_status` and
 `bytes_written` (how much of the value went to its stdin) for a
 command, and a `prefix` of `reveal` characters (default 4, 0 for none) to check
-that the right value was moved. If several elements match, nothing is sent and
+that the right value was moved. A value shorter than 16 bytes, such as a PIN or a
+one-time code, gets neither `sha256` nor `prefix`, since they would reveal it; a
+prefix is at most a quarter of the value. If several elements match, nothing is sent and
 the matches are not listed. With the effect ledger on, the file is reported as
 changed with `"content": "hidden"`.
 

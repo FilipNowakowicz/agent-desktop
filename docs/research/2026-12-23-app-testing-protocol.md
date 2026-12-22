@@ -58,3 +58,21 @@ before any agent run.
 
 At least five of six right: publish a how-to with the table and a CI example that has
 run. Otherwise: publish only what failed and which improvement would help most.
+
+## Changes before the first agent run
+
+- FeatherPad's menu is called "Recently Modified" by default and lists files that were
+  saved, not opened. The request now says "FeatherPad's Recently Modified menu" instead of
+  "FeatherPad's recently opened files menu".
+- `desktop_request_human` and `desktop_request_host` are switched off, because nobody is
+  there to answer. "Needed help" is therefore read from the answer.
+- The wrapper names the program by its real path, which contains the version number (not
+  the words broken or fixed). An agent that lists processes can see it.
+
+Checked by hand with the CLI, both versions in a private desktop, before any agent run:
+
+| App | Broken version | Fixed version |
+| --- | --- | --- |
+| Mousepad | Tab, Tab, Space in Preferences changes nothing and focuses nothing | The same keys focus and tick "Display whitespace" |
+| FeatherPad | The menu shows `RD budget.txt` | The menu shows `R&D budget.txt` |
+| IDLE | One of eight matches replaced | All eight replaced |

@@ -871,10 +871,13 @@ agent-desktop host stop                 # end it now (bind this to a key if you 
 - **You come first.** When you use the mouse or keyboard, agent input is refused
   for about 3 seconds after your last activity ("UserActive", nothing sent).
   Activity is noticed after a 0.3 s pause in the agent's input, so a fast burst of
-  agent steps can finish before it stops. Input that carries the observation
+  agent steps can finish before it stops. Long typing pauses about every 200
+  characters to look for it, and also stops when another window takes the focus. Input that carries the observation
   token of a screenshot taken before your activity is refused too; the agent
   must look again. The new screenshot's token can be the same string when the
   windows did not change; it is still the one to use.
+- **Stop and expiry are prompt.** `host stop` and the time limit also end typing or
+  a browser batch already under way. The reply says how much was typed.
 - **Session files.** `session.json` holds the session's control token and is
   readable only by you (mode 0600).
 - **Locked or dark screen.** While a screen locker runs (hyprlock, swaylock,

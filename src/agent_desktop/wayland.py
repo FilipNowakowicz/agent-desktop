@@ -1082,6 +1082,7 @@ class InputActivity:
         notifier = self.connection.bind("ext_idle_notifier_v1", 2)
         notification = self.connection.new_id()
         # Version 2 can ignore idle inhibitors (e.g. a playing video).
+        self.ignores_inhibitors = version >= 2
         opcode = 2 if version >= 2 else 1
         self.connection.send(
             notifier, opcode, struct.pack("=III", notification, idle_ms, seat)

@@ -54,6 +54,26 @@ Validation: `ruff check` and `ruff format --check`. On the workstation the three
 tests, `test_ui` (7 skipped) and `test_interruptions`. Full desktop suite on the build
 worker, five modules at a time: 66 of 66 modules OK.
 
+## 2026-12-22 — A host session's stop, expiry and pause reach a long request
+
+The worker looked at the time limit, a stop and the person's activity only between
+requests. In a private session standing in for the host, 2000 typed characters went
+on for 11 s after the session expired and 16 s after `host stop`, which waited for
+them, and followed the focus into a window that opened meanwhile. Now:
+
+- `host stop` and `destroy` leave a marker in the runtime directory, as `take` does,
+  before they queue. Typing (every 10 characters), browser waits and batches check it
+  and the time limit.
+- Typing on a host session stops when another window takes the focus. Every 200
+  characters it pauses until the seat is idle (about 0.3 s, at most 0.7 s); a seat
+  that stays active is the person. Compositors with ext-idle-notify version 1 skip
+  this check, since an idle inhibitor would look the same.
+
+Validation: the new tests in `tests/test_host.py` fail on `main` and pass here, with
+the takeover tests and the person's-Firefox test on a private session. Not tested: a
+real desktop, and Hyprland.
+Remaining: a single browser `fill` or key repeat already sent still finishes.
+
 ## 2026-12-22 — Chromium's own file dialog ignores Return (#256)
 
 `ChromiumMixedWorkflowTests` failed on the build worker and not on the workstation

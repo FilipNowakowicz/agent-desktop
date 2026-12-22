@@ -481,6 +481,12 @@ TAKE_MARKER_SECONDS = 10
 # Long typing checks for a take between chunks of this many characters (about
 # 0.1 s each at the default key interval).
 TYPE_CHUNK = 10
+# Written by `destroy` on a host session, for the same reason: the person's stop
+# must not wait for a long request to finish.
+STOP_REQUESTED = "stop-requested"
+# On a host session, long typing pauses after this many characters (about 2 s) to
+# notice the person: their input is told apart from ours only while we send none.
+HOST_TYPE_CHECK = 200
 TAKEN_OVER = (
     "A person is taking control; nothing more was sent. "
     "Wait with desktop_control until control returns, then take a new screenshot."
@@ -804,6 +810,10 @@ class HumanControl(RuntimeError):
 
 class TakenOver(RuntimeError):
     """A person took control after the current step had begun to act."""
+
+
+class HostEnded(RuntimeError):
+    """A host session expired or was stopped while a request ran."""
 
 
 class LeaseHeld(RuntimeError):
@@ -1771,7 +1781,7 @@ class Worker:
                             bridge.settle(
                                 bridge.target(),
                                 limit=limit,
-                                interrupt=self.take_requested,
+                                interrupt=self.interrupted,
                             )
                             if limit
                             else {}
@@ -1849,14 +1859,14 @@ class Worker:
                     "browsingContext.navigate",
                     {"context": context, "url": url, "wait": "complete"},
                     timeout=60,
-                    interrupt=self.take_requested,
+                    interrupt=self.interrupted,
                 )
                 return self.browser_observed(
                     {"delivered": True, "context": context},
                     lambda: {
                         **(
                             bridge.settle(
-                                context, limit=limit, interrupt=self.take_requested
+                                context, limit=limit, interrupt=self.interrupted
                             )
                             if limit
                             else {}
@@ -1904,7 +1914,7 @@ class Worker:
                         return {"satisfied": True, "waited": seconds}
                     # Neither: until the page stops loading and changing.
                     settled = bridge.settle(
-                        context, limit=timeout, interrupt=self.take_requested
+                        context, limit=timeout, interrupt=self.interrupted
                     )
                     self.pause(0)  # a take stopped it: say so, as other waits do
                     return {
@@ -2703,10 +2713,12 @@ class Worker:
             try:
                 if deadline is not None and time.monotonic() >= deadline:
                     raise TimeoutError("Browser batch deadline reached before step")
+                if self.host_ended():
+                    self.pause(0)
                 result = self.browser_request(
                     {**step, "controller": controller, "deadline": deadline}
                 )
-            except (ValueError, TimeoutError, HumanControl) as error:
+            except (ValueError, TimeoutError, HumanControl, HostEnded) as error:
                 return {
                     "completed": index,
                     "total": len(steps),
@@ -3255,6 +3267,44 @@ class Worker:
             return False
         return time.time() - written < TAKE_MARKER_SECONDS
 
+    def host_ended(self):
+        """Why a host session must send nothing more, or None: it expired or was
+        stopped while the current request ran."""
+        if self.info.get("mode") != "host":
+            return None
+        if time.time() >= self.info.get("expires_at", math.inf):
+            return "the host session expired"
+        if self.stop or Path(self.info["runtime"], STOP_REQUESTED).exists():
+            return "the host session was stopped"
+        return None
+
+    def host_typing_refused(self, focused, typed):
+        """Why typing on the person's screen must stop here, or None."""
+        ended = self.host_ended()
+        if ended:
+            return ended
+        if self.focused_window() != focused:
+            return "another window took the focus"
+        if typed and typed % HOST_TYPE_CHECK == 0 and self.person_joined():
+            return "the person is using the computer"
+        return None
+
+    def person_joined(self):
+        """Pause our input until the seat is idle; if it stays active, that is
+        the person. Not known where an idle inhibitor can hide idleness."""
+        if not self.activity.ignores_inhibitors:
+            return False
+        deadline = time.monotonic() + 0.7  # the idle notice comes after 0.3 s
+        while time.monotonic() < deadline:
+            if self.activity.idle:
+                return False
+            time.sleep(0.02)
+        return True
+
+    def interrupted(self):
+        """Whether a long request must give way now."""
+        return self.take_requested() or self.host_ended() is not None
+
     def pause(self, seconds):
         """Sleep inside a request, but give way at once to a person taking control.
 
@@ -3264,6 +3314,9 @@ class Worker:
         """
         deadline = time.monotonic() + seconds
         while True:
+            ended = self.host_ended()
+            if ended:
+                raise HostEnded(f"Stopped: {ended}; nothing more was sent.")
             if self.take_requested():
                 raise HumanControl(
                     "A person is taking control; the wait was stopped and nothing "
@@ -3829,7 +3882,7 @@ class Worker:
                     request.get("app"),
                     request.get("window"),
                     max_nodes,
-                    interrupt=self.take_requested,
+                    interrupt=self.interrupted,
                 )
             except Interrupted:
                 raise HumanControl(
@@ -3979,6 +4032,7 @@ class Worker:
             typed = 0
             nested, warning = self.nested_layout()
             missing = 0
+            focused = self.focused_window() if host else None
             for index, part in enumerate(re.findall(r"[\t\n]+|[^\t\n]+", text)):
                 if index and not host:
                     self.settle()
@@ -3986,6 +4040,12 @@ class Worker:
                 # Sent in chunks, so a person taking control waits for one
                 # chunk rather than the whole text.
                 for start in range(0, len(part), TYPE_CHUNK):
+                    refused = host and self.host_typing_refused(focused, typed)
+                    if refused:
+                        raise HostEnded(
+                            f"Typing stopped after {typed} of {len(text)} "
+                            f"characters: {refused}. The rest was not sent."
+                        )
                     if self.take_requested():
                         if not typed:
                             raise HumanControl(TAKEN_OVER)

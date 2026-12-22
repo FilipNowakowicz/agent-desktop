@@ -27,9 +27,14 @@ the CLI, where every command is a new process, so the CLI prints the key instead
 
 A program running as the same user can still approve for itself; USAGE.md says so.
 
-Validation: the new tests fail on the old code and pass on this one, two of them through two
-real MCP servers and separate CLI processes, on a private session standing in for the
-screen. Full-suite results follow in the pull request. No real notification was shown.
+Validation: on a private session standing in for the screen; no real notification was
+shown. On the old code, four new tests fail on behaviour: two real MCP servers, the
+prompt text, a busy session and `host start`. The other eight stop there because the
+key does not exist. All pass now. Full desktop suite on the build worker, seven modules
+at a time, with Firefox, Chromium and LibreOffice: 70 of 71 modules OK in 246 s. In
+`test_effects`, `test_many_reports_do_not_consume_baseline_and_later_writes_remain_relative`
+counted 3 file versions instead of at most 2; it does not use this code and passed 12
+of 12 times alone. The Checks matrix result is in #284.
 
 ## 2026-12-22 — Host typing tests on labwc 0.7
 

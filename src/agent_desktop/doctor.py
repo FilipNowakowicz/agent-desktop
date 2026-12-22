@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import core
+from . import browser, core
 from .worker import find_registryd
 
 # Stock wlroots versions with the reproduced Xwayland mapping race.
@@ -88,6 +88,28 @@ def wlroots(labwc):
         "status": "warn",
         "detail": "could not determine the wlroots version labwc uses",
     }
+
+
+def firefox():
+    """The Firefox desktop_browser would start. Everything else works without."""
+    executable = shutil.which("firefox")
+    if not executable:
+        return {
+            "check": "firefox",
+            "status": "warn",
+            "detail": "not found on PATH; desktop_browser is unavailable",
+            "hint": f"see {browser.FIREFOX_GUIDE}",
+        }
+    if browser.snap_launcher(executable):
+        return {
+            "check": "firefox",
+            "status": "warn",
+            "path": executable,
+            "detail": "starts the Firefox snap, which does not work in a private "
+            "session; desktop_browser is unavailable",
+            "hint": f"install Mozilla's package: {browser.FIREFOX_GUIDE}",
+        }
+    return {"check": "firefox", "status": "ok", "path": executable}
 
 
 def runtime_directory():
@@ -205,6 +227,7 @@ def doctor(with_smoke=False):
         tool("Xwayland", False, "install Xwayland for X11 applications"),
         tool("wayvnc", False, "install wayvnc for `view` and `take`"),
         tool("vncviewer", False, "install TigerVNC's vncviewer for `view` and `take`"),
+        firefox(),
         runtime_directory(),
         accessibility(),
         renderer(),

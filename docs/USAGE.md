@@ -1253,6 +1253,8 @@ Each check reports `ok`, `warn` or `fail` with a hint; the command exits 1 on an
 failure. It warns when labwc uses a stock wlroots version with the reproduced
 X11 mapping race (0.19.3, 0.20.2) and recognises the project's repaired runtime
 by the marker `scripts/build_xwayland_runtime.sh` writes beside the library.
+It also warns when `firefox` is missing or starts the snap, which only affects
+`desktop_browser`.
 
 
 For the reproduced stock wlroots 0.19.3/0.20.2 X11 mapping failure, see the

@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from agent_desktop import browser, core, worker
+from agent_desktop import browser, core, doctor, worker
 
 # As installed by Ubuntu 24.04's firefox package, shortened.
 SNAP_SCRIPT = """#!/bin/sh
@@ -100,6 +100,44 @@ class FirstRunMessageTests(unittest.TestCase):
         self.script("#!/bin/sh\nexit 3\n")
         with self.assertRaisesRegex(ValueError, r"status 3\).*app\.log"):
             self.start_browser()
+
+    def test_only_a_start_that_never_ran_is_reported_as_such(self):
+        never = "#!/bin/sh\n# /snap/bin/firefox\nexit 1\n", "#!/bin/sh\nexit 127\n"
+        # A crash may come after Firefox opened the page.
+        maybe = "#!/bin/sh\nexit 1\n", "#!/bin/sh\nkill -SEGV $$\n"
+        for script in never + maybe:
+            self.script(script)
+            with self.assertRaises(ValueError) as raised:
+                self.start_browser()
+            self.assertEqual(
+                isinstance(raised.exception, worker.BrowserNotStarted),
+                script in never,
+                script,
+            )
+
+    def test_start_that_never_ran_is_an_error_not_uncertain(self):
+        def request(error):
+            def start_browser(url, controller):
+                raise error
+
+            session = SimpleNamespace(
+                info={"mode": "headless"}, browser=None, start_browser=start_browser
+            )
+            return worker.Worker.browser_request(session, {"action": "start"})
+
+        with self.assertRaises(worker.BrowserNotStarted):
+            request(worker.BrowserNotStarted("not installed"))
+        self.assertTrue(request(ValueError("lost"))["uncertain"])
+
+    def test_doctor_warns_without_a_usable_firefox(self):
+        with mock.patch.dict(os.environ, {"PATH": str(self.bin)}):
+            self.assertEqual(doctor.firefox()["status"], "warn")
+            self.script(SNAP_SCRIPT)
+            snap = doctor.firefox()
+            self.script("#!/bin/sh\nexec /usr/lib/firefox/firefox\n")
+            self.assertEqual(doctor.firefox()["status"], "ok")
+        self.assertEqual(snap["status"], "warn")
+        self.assertIn("snap", snap["detail"])
 
 
 if __name__ == "__main__":

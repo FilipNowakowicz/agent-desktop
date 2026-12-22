@@ -836,6 +836,10 @@ SCREEN_LOCKERS = {"hyprlock", "swaylock", "gtklock", "waylock", "i3lock"}
 HOST_PAUSE_SECONDS = 3.0
 
 
+class BrowserNotStarted(ValueError):
+    """Firefox never ran, so no browser input can have been delivered."""
+
+
 class HostCompositor:
     """The person's own compositor: never started or stopped by a session."""
 
@@ -1620,7 +1624,7 @@ class Worker:
             ),
         )
         if not installed:
-            raise ValueError(
+            raise BrowserNotStarted(
                 "Firefox is not installed, or not on the session's PATH. "
                 "desktop_browser needs it; the other tools work without it. "
                 f"To install it, see {browser.FIREFOX_GUIDE}"
@@ -1646,7 +1650,9 @@ class Worker:
             if found:
                 break
             if process.poll() is not None:
-                raise ValueError(
+                # Status 0 can mean it handed the page to a running Firefox.
+                failure = BrowserNotStarted if process.returncode else ValueError
+                raise failure(
                     f"Firefox exited at once (status {process.returncode})."
                     + (
                         snap
@@ -2026,7 +2032,7 @@ class Worker:
                     "recovery": "When control returns, check the tab before "
                     "opening it again.",
                 }
-            if mutation_started:
+            if mutation_started and not isinstance(error, BrowserNotStarted):
                 return {
                     "delivered": None,
                     "uncertain": True,

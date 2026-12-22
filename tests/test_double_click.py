@@ -97,7 +97,8 @@ class DoubleClickTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("mousepad"), "mousepad unavailable")
     def test_a_word_is_selected_also_right_after_a_click(self):
         path = self.root / "words.txt"
-        line = " ".join(["word"] * 40)
+        # One long word fills the middle, so that the click hits it in any font.
+        line = f"start {'m' * 300} end"
         path.write_text("\n".join([line] * 60) + "\n")
         _, x, y = self.launch("mousepad", "--disable-server", str(path))
         # Without a pause, GTK would count a third press and select the line.
@@ -106,9 +107,8 @@ class DoubleClickTests(unittest.TestCase):
         core.request(self.session, "type", text="changed")
         core.request(self.session, "key", key="ctrl+s")
         wait_for(lambda: "changed" in path.read_text())
-        words = path.read_text().split()
-        self.assertEqual(words.count("changed"), 1)
-        self.assertEqual(words.count("word"), 60 * 40 - 1)
+        edited = [found for found in path.read_text().splitlines() if found != line]
+        self.assertEqual(edited, ["start changed end"])
 
     def test_other_counts_are_refused_before_input(self):
         for count in (0, 3, -1, True, "2", 2.0, None):

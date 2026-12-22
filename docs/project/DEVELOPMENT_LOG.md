@@ -102,6 +102,16 @@ The documentation is fixed here; messages and behaviour follow in separate chang
 Not covered: the Firefox snap itself (containers have no snapd; the 2026-10-06 VM run
 has that evidence) and `view`/`take`, which need a display.
 
+## 2026-12-22 — `send` reports a value it could not write completely
+
+`send` with `to_file` ignored a short `os.write`, so on a full disk it replied
+`"sent": true` with the whole value's size and digest while the file held only part of
+it. For a key that a page shows once, that loses the key. It now writes everything or
+removes the file and says so.
+
+Validation: a file size limit in `tests/test_send_cookies.py` makes the first write
+short; the test fails before the change and passes after it.
+
 ## 2026-12-21 — First tagged release, 0.1.0 (#252)
 
 - `uv tool install git+…@v0.1.0` and the runtime flake by tag replace the checkout in

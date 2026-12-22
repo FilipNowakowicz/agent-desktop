@@ -4,6 +4,7 @@ import functools
 import http.server
 import json
 import os
+import resource
 import shutil
 import stat
 import tempfile
@@ -64,6 +65,21 @@ class CookieExportTests(unittest.TestCase):
         )
         self.assertNotIn("unrelated", text)
         self.assertNotIn("lookalike", text)
+
+    def test_a_value_that_does_not_fit_is_an_error(self):
+        # A file size limit stands in for a full disk: the first write is short.
+        worker = self.worker()
+        old = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (40, old[1]))
+        try:
+            with self.assertRaisesRegex(ValueError, "Not written"):
+                worker.send_secret(
+                    {"source": "cookies", "site": "uni.example", "to_file": "c.txt"},
+                    TARGET,
+                )
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, old)
+        self.assertFalse((self.home / "c.txt").exists())
 
     def test_bad_sites_and_empty_jars_are_refused(self):
         for site in (None, "", "uni", "a b.example", "*.example"):

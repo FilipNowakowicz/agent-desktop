@@ -5,6 +5,13 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — 0.2.0 prepared, first version for PyPI
+
+The minor version changes because `host start`, `host request` and `host approve` work
+differently (#284). The maintainer approved this release and publishing to PyPI, and
+registered `release.yml` as its trusted publisher; `PYPI_PUBLISH` is `true`. The README
+installs from PyPI, so it is right only once the tag's `pypi` job has run.
+
 ## 2026-12-22 — Double click
 
 Agents tried `count: 2` on a click and were refused. `count` (1 or 2) is now an argument
@@ -21,6 +28,28 @@ leaves a list open and a double click opens the row, through the worker request,
 and the CLI. In Mousepad, a double click right after a click selects one word; without
 the wait it selects the line and the test fails. On the old code all three tests fail.
 Qt was not tested. Full suite and Checks matrix: see the pull request.
+
+## 2026-12-22 — Screenshots between the steps of a batch
+
+A batch returned only its last screen, so an agent that wanted to see a dialog on the
+way had to split it. `desktop_actions` and the CLI's `actions` now take `screenshot`
+steps (optional `region` and `scale`). Decisions:
+
+- **Bound.** At most 4 per run, refused before anything runs. MCP sends up to 4 MiB of
+  their PNGs, newest first and always the newest; the rest are named by path.
+- **Order.** `screenshots` lists them by step. Images come in that order, before the
+  final `screenshot=true` one.
+- **Failure.** Screenshots already taken are returned when a later step stops the run.
+  A capture that fails stops the run and is never `uncertain`, since it sends no input.
+- **Tokens.** Only the last screen of the reply has one.
+- **No blind approval.** The agent sees these images only after the run. So they do not
+  accept a new window for the next step, lift the "take a new screenshot" rule after a
+  person had control, or, on a host session, hide that the person used the computer.
+- Durable operations refuse the step: their record holds no images.
+
+Validation: the new and extended tests fail on the old code and pass now. With the
+"not seen yet" flag switched off, the takeover test and the host test fail, as they
+should. Not tested with an agent. Full suite and Checks matrix: see the pull request.
 
 ## 2026-12-22 — Each agent needs its own approval for the person's screen
 

@@ -7,6 +7,8 @@ from . import printed
 from .core import (
     HOST_KEY,
     HOST_KEYS,
+    SETTLE_MS,
+    SETTLE_TIMEOUT_MS,
     DesktopError,
     activity,
     answer_host,
@@ -37,7 +39,11 @@ from .viewer import take, view
 def settled_screenshot(session, controller):
     """A screenshot once the screen has been still for 0.3 s (at most 3 s)."""
     return request(
-        session, "screenshot", controller, settle_ms=300, settle_timeout_ms=3000
+        session,
+        "screenshot",
+        controller,
+        settle_ms=SETTLE_MS,
+        settle_timeout_ms=SETTLE_TIMEOUT_MS,
     )
 
 

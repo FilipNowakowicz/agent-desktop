@@ -1704,7 +1704,14 @@ SEQUENCE_ACTIONS = (
     "ui_action",
     "focus",
     "wait",
+    "screenshot",
 )
+# Pictures one sequence may take between its steps, so its reply stays bounded.
+SCREENSHOT_STEPS = 4
+# After input, a picture is taken once the screen has been still for SETTLE_MS
+# (blinking carets ignored), or after SETTLE_TIMEOUT_MS regardless.
+SETTLE_MS = 300
+SETTLE_TIMEOUT_MS = 3000
 
 
 # Arguments each input step takes besides "action" and "expect". An unknown key
@@ -1719,6 +1726,7 @@ STEP_KEYS = {
     "key_down": ("key",),
     "key_up": ("key",),
     "focus": ("window",),
+    "screenshot": ("region", "scale"),
 }
 
 
@@ -1729,6 +1737,7 @@ def run_actions(
     controller=None,
     timeout=None,
     release_held=True,
+    look=None,
 ):
     """Run up to 50 actions, stopping at the first surprise.
 
@@ -1749,6 +1758,14 @@ def run_actions(
     given (kept afterwards), otherwise a temporary one released at the end.
     Steps are never retried. A step whose request got no reply is reported
     with "uncertain": true; it may or may not have been delivered.
+
+    A `screenshot` step (at most SCREENSHOT_STEPS) captures the settled screen
+    between the others. The result lists the captures in order as "screenshots",
+    also when a later step stops the run. Nobody has seen them while the run goes
+    on, so they never renew the baseline or stand in for the screenshot that
+    input needs after a person had control. Only one that is the last step, with
+    no look by the caller to follow (release_held), has an observation token.
+    `look` has default worker arguments for whole-screen captures (scale, track).
     """
     if not isinstance(actions, list) or not 1 <= len(actions) <= 50:
         raise DesktopError("Actions must be a list of 1 to 50 steps")
@@ -1774,6 +1791,10 @@ def run_actions(
             not isinstance(expect, dict) or not expect or set(expect) - set(EXPECT_KEYS)
         ):
             raise DesktopError(f"Step {index}: expect takes {', '.join(EXPECT_KEYS)}")
+    if sum(step["action"] == "screenshot" for step in actions) > SCREENSHOT_STEPS:
+        raise DesktopError(
+            f"A run takes at most {SCREENSHOT_STEPS} screenshot steps. Nothing was run"
+        )
     if timeout is not None and (
         not isinstance(timeout, (int, float)) or not 0 < timeout <= 600
     ):
@@ -1787,6 +1808,7 @@ def run_actions(
     except DesktopError as error:
         return stopped(0, len(actions), str(error))
     first = []  # effect_id of the first step, when the ledger is on
+    pictures = []
     try:
         result = run_steps(
             session,
@@ -1796,7 +1818,12 @@ def run_actions(
             first,
             timeout,
             release_held=release_held,
+            pictures=pictures,
+            look=look,
+            seen_last=release_held,
         )
+        if pictures:
+            result["screenshots"] = pictures
         if first:
             # Everything the sequence changed, including writes after its last
             # step's reply (experimental effect ledger).
@@ -1849,6 +1876,9 @@ def dispatch_steps(
     timeout=None,
     progress=None,
     cancelled=None,
+    pictures=None,
+    look=None,
+    seen_last=True,
 ):
     def report(index, state, result=None):
         if progress is not None:
@@ -1891,6 +1921,24 @@ def dispatch_steps(
                     return stopped(index, len(actions), f"wait: {waited['reason']}")
             elif action == "focus":
                 reply = request(session, "focus", controller, **arguments)
+            elif action == "screenshot":
+                shown = seen_last and index == len(actions) - 1
+                reply = request(
+                    session,
+                    "screenshot",
+                    controller,
+                    **{
+                        **(look if look and arguments.get("region") is None else {}),
+                        **arguments,
+                        "settle_ms": SETTLE_MS,
+                        "settle_timeout_ms": SETTLE_TIMEOUT_MS,
+                        "unseen": not shown,
+                    },
+                )
+                if not shown:
+                    del reply["observation"]
+                if pictures is not None:
+                    pictures.append({"step": index, **reply})
             else:
                 reply = request(
                     session, action, controller, observation=baseline, **arguments
@@ -1909,6 +1957,9 @@ def dispatch_steps(
             # Never retried: input such as typing or submitting may not be
             # idempotent. Report the step so the caller can check the desktop.
             result = stopped(index, len(actions), str(error))
+            if action == "screenshot":  # Sends no input: nothing is uncertain.
+                report(index, "failed", {"reason": str(error)})
+                return result
             result["stopped"]["uncertain"] = True
             report(index, "uncertain", {"reason": str(error)})
             return result
@@ -1941,6 +1992,9 @@ def dispatch_steps(
                 result["stopped"]["step"] = index
                 result["stopped"]["expectation"] = True
                 return result
+        elif action == "screenshot":
+            # A window that opened meanwhile is still a surprise to the next step.
+            continue
         try:
             baseline = request(session, "observe", controller)["observation"] + mapping
             report(index, "observed", {"observation": baseline})

@@ -1,6 +1,6 @@
 [project]
 name = "agent-desktop"
-version = "0.1.2"
+version = "0.2.0"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Separate Linux desktops for AI agents, over MCP or a CLI, while you keep using your own screen"

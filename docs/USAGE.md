@@ -54,7 +54,8 @@ The observer uses a Unix VNC socket inside the private session runtime directory
 with input disabled on the server and clipboard transfer/remote resizing disabled
 in the client. It opens no TCP listener. Closing the viewer preserves the desktop.
 TigerVNC's graphical client needs a host X11 display or Xwayland; the applications
-inside the private desktop remain native Wayland. Override optional tools with
+inside the private desktop remain native Wayland. Without `DISPLAY` (SSH, a
+container), `view` and `take` refuse before starting anything. Override optional tools with
 `--wayvnc`, `--viewer`, `AGENT_DESKTOP_WAYVNC` or `AGENT_DESKTOP_VIEWER`.
 
 ## MCP tools

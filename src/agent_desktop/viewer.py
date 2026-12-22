@@ -7,6 +7,7 @@ import signal
 import subprocess
 import tempfile
 
+from . import printed
 from .core import DesktopError, request
 
 READ_ONLY = [
@@ -64,6 +65,19 @@ def viewer_executable(viewer):
     return executable
 
 
+def require_display(command, session, paste=False):
+    """Refuse before anything starts or control moves; the viewer is an X11 client."""
+    if os.environ.get("DISPLAY"):
+        return
+    words = [command, session, *(["--paste"] if paste else [])]
+    raise DesktopError(
+        f"`{command}` opens a window, and DISPLAY is not set here (SSH or a "
+        "container?). Run it in a terminal on your graphical desktop: "
+        f"`{printed.command(*words)}`. A Wayland desktop needs Xwayland for it. "
+        "Nothing was started."
+    )
+
+
 def desktop_running(session):
     try:
         return request(session, "status")["status"] == "ready"
@@ -72,6 +86,7 @@ def desktop_running(session):
 
 
 def view(session, wayvnc=None, viewer=None):
+    require_display("view", session)
     executable = viewer_executable(viewer)
     server = request(
         session,
@@ -145,6 +160,7 @@ def host_keyboard():
 
 def take(session, wayvnc=None, viewer=None, paste=False, keyboard=None):
     """Hold control of a session in an interactive viewer; closing it hands back."""
+    require_display("take", session, paste)
     executable = viewer_executable(viewer)
     server = request(
         session,

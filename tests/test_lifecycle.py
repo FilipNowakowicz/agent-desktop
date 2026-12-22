@@ -20,6 +20,7 @@ import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
 from test_runtime import running, sleeping, unique_duration, wait_for
 from test_takeover import connect
@@ -653,6 +654,10 @@ class ViewerClosureTests(LifecycleCase):
         fake = self.root / "fake-viewer"
         fake.write_text(FAKE_VIEWER)
         fake.chmod(0o700)
+        # view and take want a display; the stand-in never opens it.
+        display = mock.patch.dict(os.environ, {"DISPLAY": ":no-such-display"})
+        display.start()
+        self.addCleanup(display.stop)
 
         server = core.request(session, "viewer_start")
         servers = self.wayvnc(session)

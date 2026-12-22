@@ -2178,10 +2178,14 @@ class Worker:
             except OSError as error:
                 raise ValueError(f"Not written: {error}") from None
             try:
-                os.fchmod(descriptor, 0o600)
-                os.write(descriptor, value)
-            finally:
-                os.close(descriptor)
+                with os.fdopen(descriptor, "wb") as file:
+                    os.fchmod(descriptor, 0o600)
+                    # A plain os.write can stop short on a full disk.
+                    file.write(value)
+            except OSError as error:
+                # Never leave part of a value that looks like all of it.
+                path.unlink(missing_ok=True)
+                raise ValueError(f"Not written: {error}; {path} removed") from None
             return {**result, "to_file": str(path)}
         try:
             # Its own process group, so stopping it also stops its children.

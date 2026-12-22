@@ -86,6 +86,7 @@ class HostRequestTests(unittest.TestCase):
         self.popen.assert_not_called()
         self.create.assert_not_called()
 
+        core.answer_host(False)
         self.notify_send()
         os.environ["AGENT_DESKTOP_HOST_NOTIFY"] = "0"
         reply = core.request_host("turned off", 1, wait=0)
@@ -100,6 +101,30 @@ class HostRequestTests(unittest.TestCase):
         self.assertNotIn("host approve", reply["detail"])
         self.assertIn("agent_desktop.hostprompt", self.popen.call_args.args[0])
         self.create.assert_not_called()
+
+    def test_a_waiting_request_is_not_replaced(self):
+        os.environ["WAYLAND_DISPLAY"] = "wayland-fake"
+        core.request_host("Read one page", 5, wait=0)
+        with self.assertRaisesRegex(core.DesktopError, "Another request"):
+            core.request_host("Something else", 240, wait=0)
+        answer = core.answer_host(True)
+        self.assertEqual(answer["reason"], "Read one page")
+        self.assertEqual(answer["minutes"], 5)
+        # An answered request no longer blocks the next one.
+        reply = core.request_host("Something else", 1, wait=0)
+        self.assertEqual(reply["status"], "pending")
+        self.create.assert_not_called()
+
+    def test_approving_with_minutes_replaces_the_requested_time(self):
+        os.environ["WAYLAND_DISPLAY"] = "wayland-fake"
+        core.request_host("test", 240, wait=0)
+        with self.assertRaisesRegex(core.DesktopError, "Minutes"):
+            core.answer_host(True, 0)
+        self.assertEqual(core.answer_host(True, 5)["minutes"], 5)
+        self.create.side_effect = None
+        self.create.return_value = {"session": "fake"}
+        core.request_host("test", 240, wait=0)
+        self.create.assert_called_once_with("host", _host_minutes=5)
 
 
 if __name__ == "__main__":

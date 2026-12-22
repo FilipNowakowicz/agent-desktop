@@ -843,7 +843,9 @@ When you ask an agent to do something on your screen ("open Firefox and go to
 the settings page"), it can request a host session. A notification says for how
 long and quotes the agent's reason on one line: click it to allow, dismiss it to
 decline. From a terminal, use
-`agent-desktop host approve` or `agent-desktop host deny`. Without `notify-send`
+`agent-desktop host approve` or `agent-desktop host deny`; the reply repeats the
+reason and the minutes, and `approve --minutes 5` allows less time than was asked.
+While one request waits, a different one is refused. Without `notify-send`
 there is no notification, and the `pending` reply tells the agent to give you those
 commands. Without a Wayland desktop (a container, SSH, CI) the request is refused at
 once. After you allow it, the agent uses

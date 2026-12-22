@@ -1000,7 +1000,15 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
         path.unlink(missing_ok=True)
         if not pending.get("answer"):
             pending = None
-    if not pending or pending.get("reason") != reason.strip():
+    same = pending and pending.get("reason") == reason.strip()
+    if pending and not same and not pending.get("answer"):
+        # Replacing it would let the person approve something they never saw.
+        raise DesktopError(
+            "Another request for the person's screen is waiting for their answer. "
+            "Nothing was asked; try again once it is answered or has lapsed (at "
+            f"most {HOST_REQUEST_SECONDS / 60:g} minutes)."
+        )
+    if not same:
         pending = {
             "id": uuid.uuid4().hex[:12],
             "reason": reason.strip(),
@@ -1055,26 +1063,37 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
     if answer != "approved":
         raise DesktopError("The person declined; do not use their screen")
     return {
-        **create("host", _host_minutes=pending["minutes"]),
+        **create("host", _host_minutes=current.get("minutes", pending["minutes"])),
         "approved": True,
         "browser": person_browser(),
     }
 
 
 def answer_host(approve, minutes=None):
-    """Answer a pending request; approving with none pending starts a session."""
+    """Answer a pending request; approving with none pending starts a session.
+
+    `minutes` replaces the requested time. The reply says what was answered."""
     path = state_root() / HOST_REQUEST
     try:
         pending = json.loads(path.read_text())
     except (OSError, ValueError):
         pending = None
     if pending:
+        if approve and minutes is not None:
+            pending["minutes"] = host_minutes(minutes)
         pending["answer"] = "approved" if approve else "declined"
         path.write_text(json.dumps(pending))
-        return {"request": pending["id"], "answer": pending["answer"]}
+        return {
+            "request": pending["id"],
+            "answer": pending["answer"],
+            "reason": pending.get("reason"),
+            "minutes": pending.get("minutes"),
+        }
     if not approve:
         return {"request": None, "answer": "nothing pending"}
-    return create("host", _host_minutes=host_minutes(minutes or 15))
+    return create(
+        "host", _host_minutes=host_minutes(15 if minutes is None else minutes)
+    )
 
 
 def stop_host():

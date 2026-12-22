@@ -66,6 +66,15 @@ and LibreOffice: all 69 modules OK (592 tests, 5 skipped: two where foot opened 
 window, no render node, no logind, visible mode).
 Not tested: a real viewer window, and the Ubuntu containers from the report.
 
+## 2026-12-22 — A waiting host request cannot be replaced; 0.1.2
+
+A request with another reason replaced the one that was waiting, so `host approve`
+could allow something the person had not seen, for longer. It is now refused until the
+first is answered or lapses. `host approve` prints the reason and minutes, and its
+`--minutes`, ignored before while a request waited, now applies.
+
+Validation: two new tests in `tests/test_host_request.py` that fail on the old code.
+
 ## 2026-12-22 — The host request notification shows the reason as plain text
 
 The reason was passed to `notify-send` as a bare argument, so one that starts with

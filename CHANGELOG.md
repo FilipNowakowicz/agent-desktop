@@ -3,6 +3,27 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## 0.1.2 - 2026-12-22
+
+Security and reliability fixes. Update if you let agents ask for your own screen.
+
+- **Security:** an agent could change the buttons and text of the notification that
+  asks for your screen through its reason, for example so that "Decline" allowed the
+  session. The reason is now shown as one line of plain, quoted text. Affects 0.1.0
+  and 0.1.1 where `notify-send` shows the request.
+- **Security:** a waiting request for your screen can no longer be replaced by a
+  different one. `agent-desktop host approve` prints the reason and minutes it
+  allowed, and `--minutes` now replaces the time the agent asked for.
+- Long typing on your own screen stops when the session ends, its time runs out,
+  another window takes the focus or you use the computer. The last needs
+  ext-idle-notify version 2 in your compositor.
+- `send` reports a value it could not write completely, and describes a value under
+  16 bytes only by its size.
+- The action trace no longer records page text from browser errors or characters
+  typed with shift.
+- Every level of the state directory is private to your user.
+- `desktop_wait` names launched applications that have exited when no window matched.
+
 ## 0.1.1 - 2026-12-22
 
 Fixes from testing 0.1.0 as a first-time user.

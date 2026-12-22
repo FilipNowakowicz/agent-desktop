@@ -160,11 +160,12 @@ def harness(argv):
     return found.group(0), data["records"][0]
 
 
-def check(_args):
+def check(args):
     """Without a model: every planned cell must fail its check, every kill must
     fire (at 0), and no process may be left."""
     bad = 0
-    for task, seed, arm, options, cap, injection in plan():
+    part, parts = map(int, args.part.split("/"))
+    for task, seed, arm, options, cap, injection in plan()[part - 1 :: parts]:
         if injection:
             injection = re.sub(r"\d+$", "0", injection)
         run, record = harness(command(task, seed, options, cap, injection, True))
@@ -327,6 +328,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=("check", "run", "summary"))
     parser.add_argument("--records", default=RECORDS)
+    parser.add_argument(
+        "--part", default="1/1", help="check: K/N, one of N parts to run side by side"
+    )
     args = parser.parse_args()
     if args.mode == "summary":
         print(json.dumps(report(lines(args.records)), indent=1))

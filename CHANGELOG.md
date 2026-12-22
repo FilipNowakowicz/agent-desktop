@@ -3,7 +3,9 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.1.1 - 2026-12-22
+
+Fixes from testing 0.1.0 as a first-time user.
 
 - `desktop_ui` reads only the state of hidden elements, so large applications such
   as LibreOffice are listed about three times faster and their dialogs no longer
@@ -15,6 +17,10 @@ version may change commands, tool arguments or replies.
 - `agent-desktop --version` prints the installed version, and `doctor` reports it.
 - When the desktop runtime is missing, `doctor` gives one hint that links to its
   installation page.
+- `doctor` warns when Firefox is missing or is Ubuntu's snap, which does not work in a
+  private session. Errors about a missing runtime, Firefox or session say what to do.
+- A Firefox that never started is reported as an error, not as input that may have run.
+- `install-ubuntu.sh` works as root without `sudo`.
 
 ## 0.1.0 - 2026-12-21
 

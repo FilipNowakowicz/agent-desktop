@@ -66,6 +66,17 @@ and LibreOffice: all 69 modules OK (592 tests, 5 skipped: two where foot opened 
 window, no render node, no logind, visible mode).
 Not tested: a real viewer window, and the Ubuntu containers from the report.
 
+## 2026-12-22 — The host request notification shows the reason as plain text
+
+The reason was passed to `notify-send` as a bare argument, so one that starts with
+`-` was read as an option, and line breaks, backslash escapes and markup in it
+changed the text around it. The texts now follow `--`, our own line comes first, and
+the reason is one escaped, quoted line after it.
+
+Validation: `tests/test_host_prompt.py` fails before the change and passes after it.
+notify-send 0.8.9 on a private D-Bus with a stand-in notification service showed the
+right buttons and text. No notification was shown on a real desktop.
+
 ## 2026-12-22 — LibreOffice's format dialog fell past the accessibility time limit (#258)
 
 The entry below says the "Use Word 2007 Format!" button was not in the accessibility

@@ -840,8 +840,9 @@ Applications that start Firefox by absolute path bypass the shim.
 ## Your own screen (host session, experimental)
 
 When you ask an agent to do something on your screen ("open Firefox and go to
-the settings page"), it can request a host session. A notification shows its
-reason: click it to allow, dismiss it to decline. From a terminal, use
+the settings page"), it can request a host session. A notification says for how
+long and quotes the agent's reason on one line: click it to allow, dismiss it to
+decline. From a terminal, use
 `agent-desktop host approve` or `agent-desktop host deny`. Without `notify-send`
 there is no notification, and the `pending` reply tells the agent to give you those
 commands. Without a Wayland desktop (a container, SSH, CI) the request is refused at

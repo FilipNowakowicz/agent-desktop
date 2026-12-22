@@ -151,12 +151,23 @@ def use_runtime():
     return prefix
 
 
+INSTALL_GUIDE = (
+    "https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/INSTALL.md"
+)
+FIND_SESSION = (
+    "Use the 12-character id that create returned; desktop_status without a "
+    "session (CLI: `agent-desktop list`) lists the sessions."
+)
+
+
 def session_path(session):
     if not isinstance(session, str) or not re.fullmatch(r"[a-f0-9]{12}", session):
-        raise DesktopError("Invalid session identifier")
+        raise DesktopError(
+            f"Invalid session identifier: {str(session)[:40]!r}. {FIND_SESSION}"
+        )
     root = state_root() / session
     if not root.is_dir() or root.is_symlink():
-        raise DesktopError(f"Unknown session: {session}")
+        raise DesktopError(f"Unknown session: {session}. {FIND_SESSION}")
     return root
 
 
@@ -569,7 +580,14 @@ def create(
         )
         paths[tool] = shutil.which(executable)
         if not paths[tool]:
-            raise DesktopError(f"Missing executable: {executable}")
+            from . import printed
+
+            raise DesktopError(
+                f"Missing executable: {executable}. The desktop runtime is not "
+                "installed, or not on this process's PATH. Run "
+                f"`{printed.command('doctor')}` to see what is missing; to "
+                f"install it, see {INSTALL_GUIDE}"
+            )
     parent = None
     host_runtime = host_runtime_dir()
     if mode in ("visible", "host"):

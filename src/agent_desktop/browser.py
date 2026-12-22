@@ -9,6 +9,7 @@ connection, so leases and a person's control apply as for any input.
 import json
 import re
 import time
+from pathlib import Path
 
 from websockets.sync.client import connect
 
@@ -26,6 +27,30 @@ CTRL = ""
 # can hold dozens; the ones past this are left out and the reply says so.
 MAX_FRAMES = 20
 TOP = "top"
+
+# Where the documentation says how to install a Firefox that works.
+FIREFOX_GUIDE = (
+    "https://github.com/FilipNowakowicz/agent-desktop/blob/main/"
+    "runtime/INSTALL.md#firefox"
+)
+
+
+def snap_launcher(executable):
+    """Whether this `firefox` starts the snap, as Ubuntu's own package does.
+
+    That package is a small script that runs /snap/bin/firefox. The snap opens
+    no window in a private session (docs/COMPATIBILITY.md).
+    """
+    path = Path(executable)
+    if path.is_relative_to("/snap"):
+        return True
+    try:
+        with path.open("rb") as stream:
+            start = stream.read(8192)
+    except OSError:
+        return False
+    return start.startswith(b"#!") and b"/snap/bin/firefox" in start
+
 
 # Runs in a document: each <iframe>/<frame> element, its window (which BiDi
 # serialises as the frame's browsing context id) and whether it is shown.

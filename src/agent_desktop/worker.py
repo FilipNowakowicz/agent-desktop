@@ -1650,8 +1650,14 @@ class Worker:
             if found:
                 break
             if process.poll() is not None:
-                # Status 0 can mean it handed the page to a running Firefox.
-                failure = BrowserNotStarted if process.returncode else ValueError
+                # Only a snap launcher's error, or a shell that could not run the
+                # program, shows Firefox never ran. Any other exit may have come
+                # after it opened the page.
+                never_ran = (snap and process.returncode) or process.returncode in (
+                    126,
+                    127,
+                )
+                failure = BrowserNotStarted if never_ran else ValueError
                 raise failure(
                     f"Firefox exited at once (status {process.returncode})."
                     + (

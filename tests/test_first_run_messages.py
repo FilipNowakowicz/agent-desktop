@@ -101,6 +101,20 @@ class FirstRunMessageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"status 3\).*app\.log"):
             self.start_browser()
 
+    def test_only_a_start_that_never_ran_is_reported_as_such(self):
+        never = "#!/bin/sh\n# /snap/bin/firefox\nexit 1\n", "#!/bin/sh\nexit 127\n"
+        # A crash may come after Firefox opened the page.
+        maybe = "#!/bin/sh\nexit 1\n", "#!/bin/sh\nkill -SEGV $$\n"
+        for script in never + maybe:
+            self.script(script)
+            with self.assertRaises(ValueError) as raised:
+                self.start_browser()
+            self.assertEqual(
+                isinstance(raised.exception, worker.BrowserNotStarted),
+                script in never,
+                script,
+            )
+
     def test_start_that_never_ran_is_an_error_not_uncertain(self):
         def request(error):
             def start_browser(url, controller):

@@ -76,3 +76,15 @@ Checked by hand with the CLI, both versions in a private desktop, before any age
 | Mousepad | Tab, Tab, Space in Preferences changes nothing and focuses nothing | The same keys focus and tick "Display whitespace" |
 | FeatherPad | The menu shows `RD budget.txt` | The menu shows `R&D budget.txt` |
 | IDLE | One of eight matches replaced | All eight replaced |
+
+## Result
+
+Six of six verdicts were right, with no repeated run. The table and its limits are in
+[Test a desktop app](../APP_TESTING.md).
+
+- IDLE's bug was described incompletely above. With matches below the cursor, 3.14.6 also
+  replaces those. The agent in run 5 found this; the check by hand had none below.
+- Only IDLE's title bar showed a version number to an agent. No transcript mentions the
+  upstream fix or this file.
+- Alt+E and Alt+S open Mousepad's File menu in a private desktop. Seen by hand and in
+  runs 1 and 4; the agent in run 4 says that a later Alt+E opened Edit. Cause not looked for.

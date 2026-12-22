@@ -190,6 +190,7 @@ It is not a security boundary: applications run as your user (see above).
 | [Architecture](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/ARCHITECTURE.md) | Components, how a request reaches a session, where state lives and what is experimental |
 | [Desktop user guide](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/USAGE.md) | Input, coordinates, waits, UI access, profiles, handoff, cleanup and limits |
 | [Integrations](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/INTEGRATIONS.md) | Local MCP configuration and the existing end-to-end client harness |
+| [Test a desktop app](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/APP_TESTING.md) | Check one behaviour of an application with an agent, or with a script in CI |
 | [Compatibility](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/COMPATIBILITY.md) | Tested environments, application coverage and known failures |
 | [Validation](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/VALIDATION.md) | Checks, lifecycle experiments and application smoke tests |
 | [Benchmarks](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/BENCHMARK.md) | Task definitions, recorded results and comparison limits |

@@ -24,6 +24,24 @@ old code five of its seven tests fail; the other two check that matching is unch
 that no hint appears where it would not help. Not tested with an agent or LibreOffice.
 Full suite and Checks matrix: see the pull request.
 
+## 2026-12-23 — Testing a desktop app from one line
+
+Question: can a fresh agent with only the desktop tools tell a version with a known bug
+from the fixed one? Protocol and expected verdicts were committed before any application
+was started. Mousepad, FeatherPad and IDLE, two versions each, one run each with
+`claude-opus-5-6`: 6 of 6 right, no help needed, 2.33 USD in total. The gate was five.
+
+Added [APP_TESTING.md](../APP_TESTING.md), a CI example without a model
+(`docs/examples/app-check/`), the runner `scripts/app_testing.py` and the records in
+`evidence/`. No product code changed.
+
+Validation: each bug checked by hand in both versions first. The CI example ran on GitHub
+from a temporary workflow on this branch, since removed: it failed on Python 3.14.6 and
+passed on 3.14.7. The desktop suite was not run.
+
+Open: Alt+E and Alt+S open Mousepad's File menu in a private desktop. Not tested: an
+agent inside CI, open-ended requests, Electron.
+
 ## 2026-12-22 — 0.2.0 prepared, first version for PyPI
 
 The minor version changes because `host start`, `host request` and `host approve` work

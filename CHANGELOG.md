@@ -3,6 +3,23 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- **Security:** approval to use your own screen is now for one agent. Before, any
+  other local client that asked, or that named the running session, could use it
+  without a prompt. A second agent's request now has its own prompt, which says that
+  allowing ends the running session; declining leaves it running. This does not stop
+  programs that run as your user from approving requests themselves.
+- **Changed:** `host start` and `host request` print `host_key`. Commands that use that
+  session need it in `AGENT_DESKTOP_HOST_KEY`. An agent no longer picks up a session
+  from `host start`: it asks, and you approve.
+- **Changed:** `host approve` with no waiting request is refused instead of starting a
+  session. `host status` shows the waiting request.
+- A host session in the middle of a long request still counts as the running one.
+  Before, a second could start beside it.
+- With `AGENT_DESKTOP_HOST_APPROVAL=client`, a request made while another client's
+  session runs also shows the normal prompt.
+
 ## 0.1.2 - 2026-12-22
 
 Security and reliability fixes. Update if you let agents ask for your own screen.

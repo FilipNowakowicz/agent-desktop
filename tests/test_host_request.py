@@ -4,6 +4,7 @@ Fakes only: the Wayland socket is a file in a temporary directory with nothing
 behind it, and neither a session nor a notification is ever started.
 """
 
+import json
 import os
 import socket
 import tempfile
@@ -15,7 +16,7 @@ from unittest import mock
 from agent_desktop import core
 
 
-class HostRequestTests(unittest.TestCase):
+class FakeDesktop(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory(prefix="desktop-ask-")
         self.addCleanup(directory.cleanup)
@@ -53,6 +54,8 @@ class HostRequestTests(unittest.TestCase):
         path.write_text("#!/bin/sh\nexit 1\n")
         path.chmod(0o700)
 
+
+class HostRequestTests(FakeDesktop):
     def test_no_desktop_is_refused_at_once(self):
         self.notify_send()
         for display in (None, "", "wayland-gone"):
@@ -125,6 +128,136 @@ class HostRequestTests(unittest.TestCase):
         self.create.return_value = {"session": "fake"}
         core.request_host("test", 240, wait=0)
         self.create.assert_called_once_with("host", _host_minutes=5)
+
+
+class SecondClientTests(FakeDesktop):
+    """Another client's request, with another client's session running or not."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["WAYLAND_DISPLAY"] = "wayland-fake"
+        self.running = None
+        self.destroy = mock.Mock(side_effect=self.ended)
+        self.create.side_effect = self.started
+        for patch in (
+            mock.patch.object(core, "active_host_session", lambda: self.running),
+            mock.patch.object(core, "destroy", self.destroy),
+            mock.patch.dict(core.HOST_KEYS, clear=True),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def ended(self, session):
+        self.assertEqual(session, self.running)
+        self.running = None
+
+    def started(self, mode, _host_minutes):
+        self.assertIsNone(self.running, "two host sessions at once")
+        return {"session": self.runs("bbbbbbbbbbbb", core.HOST_KEYS)}
+
+    def runs(self, session, keys):
+        """A running session whose key is in `keys` (another client's, or ours)."""
+        keys[session] = f"key of {session}"
+        path = core.private_state() / session
+        path.mkdir(exist_ok=True)
+        (path / "session.json").write_text(
+            json.dumps(
+                {
+                    "id": session,
+                    "mode": "host",
+                    "status": "ready",
+                    "expires_at": time.time() + 600,
+                    "host_key_sha256": core.digest(keys[session]),
+                }
+            )
+        )
+        self.running = session
+        return session
+
+    def other_client(self):
+        return mock.patch.object(core, "CLIENT", "another client")
+
+    def test_it_is_asked_about_and_waits_for_its_own_answer(self):
+        first = self.runs("aaaaaaaaaaaa", {})
+        reply = core.request_host("Open the report", 5, wait=0)
+        self.assertEqual(reply["status"], "pending")
+        self.assertNotIn("session", reply)
+        self.assertIn("that session ends", reply["detail"])
+        self.assertEqual(core.host_status()["request"]["ends_session"], first)
+        self.assertEqual(self.running, first)
+        self.destroy.assert_not_called()
+        self.assertEqual(core.answer_host(True)["ends_session"], first)
+        reply = core.request_host("Open the report", 5, wait=0)
+        self.assertEqual(reply["ended_session"], first)
+        self.destroy.assert_called_once_with(first)
+        # Now it is this client's: asking again asks nobody.
+        again = core.request_host("Something else", 5, wait=0)
+        self.assertEqual(again["session"], reply["session"])
+        self.assertEqual(again["approved"], "already running")
+        self.assertFalse(self.request_file().exists())
+
+    def test_a_declined_request_leaves_the_first_session(self):
+        first = self.runs("aaaaaaaaaaaa", {})
+        core.request_host("Open the report", 5, wait=0)
+        core.answer_host(False)
+        with self.assertRaisesRegex(core.DesktopError, "declined"):
+            core.request_host("Open the report", 5, wait=0)
+        self.assertEqual(self.running, first)
+        self.create.assert_not_called()
+
+    def test_the_client_prompt_does_not_end_another_session(self):
+        first = self.runs("aaaaaaaaaaaa", {})
+        reply = core.request_host("Report", 5, wait=0, client_approved=True)
+        self.assertEqual(reply["status"], "pending")
+        self.assertEqual(self.running, first)
+        self.create.assert_not_called()
+
+    def test_an_answer_covers_only_the_session_it_named(self):
+        for before in (None, "aaaaaaaaaaaa"):
+            with self.subTest(before=before):
+                self.running = None
+                if before:
+                    self.runs(before, {})
+                core.request_host("Open the report", 5, wait=0)
+                later = self.runs("cccccccccccc", {})
+                core.answer_host(True)
+                with self.assertRaisesRegex(core.DesktopError, "did not cover"):
+                    core.request_host("Open the report", 5, wait=0)
+                self.assertEqual(self.running, later)
+        self.create.assert_not_called()
+
+    def test_the_same_reason_does_not_collect_anothers_approval(self):
+        with self.other_client():
+            core.request_host("Open the report", 5, wait=0)
+        for answered in (False, True):
+            if answered:
+                core.answer_host(True)
+            with self.assertRaisesRegex(core.DesktopError, "Another request"):
+                core.request_host("Open the report", 5, wait=0)
+        self.create.assert_not_called()
+        with self.other_client():
+            self.assertIn("session", core.request_host("Open the report", 5, wait=0))
+
+    def test_a_restarted_client_is_a_new_one(self):
+        keys = {}
+        first = self.runs("aaaaaaaaaaaa", keys)
+        with mock.patch.dict(os.environ, {"AGENT_DESKTOP_CONTROLLER": "agent-1"}):
+            reply = core.request_host("Open the report", 5, wait=0)
+        self.assertEqual(reply["status"], "pending")
+        # A separate CLI command proves itself with the key it was given.
+        with mock.patch.dict(os.environ, {core.HOST_KEY: keys[first]}):
+            reply = core.request_host("Open the report", 5, wait=0)
+        self.assertEqual(reply["session"], first)
+
+    def test_approving_nothing_allows_nothing(self):
+        with self.assertRaisesRegex(core.DesktopError, "No request is waiting"):
+            core.answer_host(True)
+        with mock.patch.object(core, "HOST_REQUEST_SECONDS", -1):
+            core.request_host("Lapsed", 5, wait=0)
+        with self.assertRaisesRegex(core.DesktopError, "No request is waiting"):
+            core.answer_host(True)
+        self.create.assert_not_called()
+        self.assertIn("session", core.answer_host(True, start=True))
 
 
 if __name__ == "__main__":

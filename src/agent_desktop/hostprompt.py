@@ -21,11 +21,25 @@ def body(request):
     a click does."""
     reason = "".join(c if c.isprintable() else " " for c in request["reason"])
     reason = html.escape(" ".join(reason.split()), quote=False).replace("\\", "\\\\")
+    ends = ""
+    if request.get("ends_session"):
+        until = request.get("ends_session_until")
+        until = time.strftime(" until %H:%M", time.localtime(until)) if until else ""
+        ends = (
+            f"Your screen is already in use by another session{until}. "
+            "Allowing ends that session; declining leaves it running.\n"
+        )
     return (
-        f"{request['minutes']:g} min. Click to allow; dismiss to decline. "
+        f"{ends}{request['minutes']:g} min. Click to allow; dismiss to decline. "
         f"Terminal: {printed.command('host', 'approve')}\n"
         f"The agent's reason: \u201c{reason}\u201d"
     )
+
+
+def title(request):
+    if request.get("ends_session"):
+        return "Allow a different agent to use your screen?"
+    return "Allow an agent to use your screen?"
 
 
 def main():
@@ -43,7 +57,7 @@ def main():
                 "--action=deny=Decline",
                 # Nothing after this is an option, whatever the text starts with.
                 "--",
-                "Allow an agent to use your screen?",
+                title(request),
                 body(request),
             ],
             stdin=subprocess.DEVNULL,

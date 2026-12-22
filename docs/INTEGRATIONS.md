@@ -101,7 +101,9 @@ when permission prompts are otherwise bypassed:
 Then add `"env": {"AGENT_DESKTOP_HOST_APPROVAL": "client"}` to the server's entry,
 so that answer is the only one (see [host sessions](USAGE.md#your-own-screen-host-session-experimental)).
 Keep the hook and the variable together: the variable without the hook lets an
-agent use the screen without asking. In bypass mode an agent can still run
+agent use the screen without asking. If another agent's session is running, the
+desktop notification follows, because only it says that allowing ends that session.
+In bypass mode an agent can still run
 `agent-desktop host start` through its shell, so a matching hook on that command
 is worth adding too.
 

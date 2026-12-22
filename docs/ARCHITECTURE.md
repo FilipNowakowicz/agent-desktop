@@ -69,7 +69,8 @@ to it for the bridge. The wayvnc viewer is started only on request.
 
 A **host session** attaches to the person's own Wayland display instead of starting
 a compositor. It exists only after the person approves a request
-(`request_host` / `agent-desktop host`), expires, refuses input while the person is
+(`request_host` / `agent-desktop host`), answers only the approved client (a random key
+in that process; `session.json` has its SHA-256), expires, refuses input while the person is
 active or the screen is locked or off, and does not offer takeover, AT-SPI access or durable jobs.
 
 ## A request
@@ -80,7 +81,7 @@ An MCP tool call such as `desktop_click` travels like this:
 2. `core.request` reads the session's `session.json`, picks a time budget, and
    sends one JSON line (with a deadline and the controller id) to `control.sock`.
 3. The worker's `serve` loop accepts it and traces it. `handle` checks the deadline,
-   then the guards in order: the host-session refusals, the controller **lease**
+   then the guards in order: the host session's key and refusals, the controller **lease**
    (one controller at a time, 60 s default, mutating requests from others refused
    with nothing sent), and, for pointer input, the **observation token**. The token
    is a hash of the output and the window layout, focus and states plus a control

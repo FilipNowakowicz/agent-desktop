@@ -5,6 +5,37 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — Each agent needs its own approval for the person's screen
+
+While a host session ran, `request_host` gave it to any local client that asked, and
+the worker served any client that named the session. The controller lease did not
+prevent it: ids are claims, reads were never refused, and a lease lapses after 60 s.
+
+Now each approval creates a random key. The approved process holds it, `session.json`
+has its SHA-256, and the worker refuses everything except `status` and `destroy`
+without it. The kernel's peer pid was the alternative. It suits an MCP server but not
+the CLI, where every command is a new process, so the CLI prints the key instead.
+
+- A second client's request has its own prompt, which says that allowing ends the
+  running session. The answer covers only the session named in it.
+- The request file records which client asked, so two agents with the same reason do
+  not share an answer.
+- `AGENT_DESKTOP_HOST_APPROVAL=client` does not cover ending another client's session.
+- `host start` is for its caller. `host approve` with nothing waiting is refused.
+- A worker busy for over 35 s looked like no session, so a second could start beside
+  it. The check now reads the session's files and processes.
+
+A program running as the same user can still approve for itself; USAGE.md says so.
+
+Validation: on a private session standing in for the screen; no real notification was
+shown. On the old code, four new tests fail on behaviour: two real MCP servers, the
+prompt text, a busy session and `host start`. The other eight stop there because the
+key does not exist. All pass now. Full desktop suite on the build worker, seven modules
+at a time, with Firefox, Chromium and LibreOffice: 70 of 71 modules OK in 246 s. In
+`test_effects`, `test_many_reports_do_not_consume_baseline_and_later_writes_remain_relative`
+counted 3 file versions instead of at most 2; it does not use this code and passed 12
+of 12 times alone. The Checks matrix result is in #284.
+
 ## 2026-12-22 — Host typing tests on labwc 0.7
 
 The Checks run on the merged fixes (#274-#279) passed on Nix, Arch and Fedora and

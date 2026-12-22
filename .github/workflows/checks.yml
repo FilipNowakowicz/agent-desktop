@@ -120,11 +120,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # minrate and timeout: leave a slow mirror for another one. A 100 KiB/s mirror
+          # stalled the installation twice on 22 December.
           - name: fedora
             image: fedora:44
             repair: true
             install: >-
-              dnf install -y --setopt=install_weak_deps=False git tar gzip
+              dnf install -y --setopt=install_weak_deps=False
+              --setopt=minrate=1M --setopt=timeout=15 --setopt=max_parallel_downloads=10 git tar gzip
               labwc foot grim wayvnc wl-clipboard at-spi2-core wlr-randr dbus-daemon xorg-x11-server-Xwayland
               xterm xev xprop xwininfo zenity mousepad chromium libreoffice-writer libreoffice-calc
               libreoffice-gtk3 dejavu-sans-fonts dejavu-sans-mono-fonts

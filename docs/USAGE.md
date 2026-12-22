@@ -54,7 +54,8 @@ The observer uses a Unix VNC socket inside the private session runtime directory
 with input disabled on the server and clipboard transfer/remote resizing disabled
 in the client. It opens no TCP listener. Closing the viewer preserves the desktop.
 TigerVNC's graphical client needs a host X11 display or Xwayland; the applications
-inside the private desktop remain native Wayland. Override optional tools with
+inside the private desktop remain native Wayland. Without `DISPLAY` (SSH, a
+container), `view` and `take` refuse before starting anything. Override optional tools with
 `--wayvnc`, `--viewer`, `AGENT_DESKTOP_WAYVNC` or `AGENT_DESKTOP_VIEWER`.
 
 ## MCP tools
@@ -836,7 +837,10 @@ Applications that start Firefox by absolute path bypass the shim.
 When you ask an agent to do something on your screen ("open Firefox and go to
 the settings page"), it can request a host session. A notification shows its
 reason: click it to allow, dismiss it to decline. From a terminal, use
-`agent-desktop host approve` or `agent-desktop host deny`. The agent then uses
+`agent-desktop host approve` or `agent-desktop host deny`. Without `notify-send`
+there is no notification, and the `pending` reply tells the agent to give you those
+commands. Without a Wayland desktop (a container, SSH, CI) the request is refused at
+once. After you allow it, the agent uses
 the normal tools on your real desktop until the session expires (default 15
 minutes, at most 240) or is destroyed. Every reply to the request, including
 `pending`, has `browser.dom`: whether your Firefox runs with a BiDi port, so the
@@ -1247,10 +1251,12 @@ uv run agent-desktop prune --older-than 7
 ```sh
 uv run agent-desktop doctor          # tools, runtime directory, wlroots, accessibility
 uv run agent-desktop doctor --smoke  # also create, capture and destroy a session
+uv run agent-desktop --version       # the installed version; doctor reports it too
 ```
 
 Each check reports `ok`, `warn` or `fail` with a hint; the command exits 1 on any
-failure. It warns when labwc uses a stock wlroots version with the reproduced
+failure. When labwc, grim or dbus-daemon is missing, one `hint` at the top links to
+the [runtime installation](../runtime/INSTALL.md). It warns when labwc uses a stock wlroots version with the reproduced
 X11 mapping race (0.19.3, 0.20.2) and recognises the project's repaired runtime
 by the marker `scripts/build_xwayland_runtime.sh` writes beside the library.
 It also warns when `firefox` is missing or starts the snap, which only affects

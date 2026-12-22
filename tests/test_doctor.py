@@ -23,6 +23,30 @@ class DoctorTests(unittest.TestCase):
             all(c.get("hint") for c in result["checks"] if c["status"] == "fail")
         )
 
+    def test_one_hint_says_how_to_install_a_missing_runtime(self):
+        def fake_tool(missing):
+            def check(name, required, hint):
+                status = "ok" if name not in missing else "fail" if required else "warn"
+                return {"check": name, "status": status, "hint": hint}
+
+            return check
+
+        for missing in ("labwc", "grim", "dbus-daemon"):
+            with (
+                mock.patch.dict(os.environ),
+                mock.patch.object(doctor, "tool", fake_tool({missing})),
+            ):
+                result = doctor.doctor()
+            self.assertIn("runtime/INSTALL.md", result["hint"], missing)
+            self.assertIn("Nix", result["hint"])
+            self.assertIn("install-ubuntu.sh", result["hint"])
+        # A missing optional tool is not a missing runtime.
+        with (
+            mock.patch.dict(os.environ),
+            mock.patch.object(doctor, "tool", fake_tool({"wayvnc", "Xwayland"})),
+        ):
+            self.assertNotIn("hint", doctor.doctor())
+
     def test_stock_affected_wlroots_warns_and_repair_is_recognised(self):
         with tempfile.TemporaryDirectory() as directory:
             library = Path(directory) / "libwlroots-0.20.so"

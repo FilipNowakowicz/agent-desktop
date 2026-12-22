@@ -3,6 +3,7 @@ import json
 import os
 import shlex
 
+from . import printed
 from .core import (
     DesktopError,
     activity,
@@ -38,6 +39,14 @@ def settled_screenshot(session, controller):
     )
 
 
+class Version(argparse.Action):
+    """Like argparse's own version action, but reads the metadata only when asked."""
+
+    def __call__(self, parser, *_):
+        print(f"{printed.NAME} {printed.version()}")
+        parser.exit()
+
+
 def main():
     use_runtime()
     parser = argparse.ArgumentParser(
@@ -47,6 +56,15 @@ def main():
         "its requests, expiring after AGENT_DESKTOP_LEASE_SECONDS, default 60, "
         "without them); other controllers' input is refused while it is held. "
         "Without a controller id, input works only while no lease is held.",
+    )
+    parser.add_argument(
+        "--version",
+        action=Version,
+        nargs=0,
+        # Not an argument of the commands, which take the parsed names as given.
+        dest=argparse.SUPPRESS,
+        default=argparse.SUPPRESS,
+        help="print the installed version",
     )
     parser.add_argument(
         "--controller",

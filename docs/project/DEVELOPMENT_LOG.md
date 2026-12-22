@@ -5,6 +5,29 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — Gaps from the first-time-user test (#262, #263, #264, #265)
+
+- A host request is refused at once when this process has no Wayland socket. The check is
+  the one `create` already made after approval, so it only fails sooner; approval itself
+  is unchanged. If `notify-send` is missing or turned off, `pending` names the
+  `host approve` and `host deny` commands. It still waits up to 50 s first.
+- `view` and `take` need `DISPLAY` and refuse before the viewer server starts or control
+  moves. A set but dead `DISPLAY` still ends with the viewer's exit code.
+- `--version` and `doctor` read the installed package's metadata. The first version of
+  the option leaked into the arguments of `view` and `take`, which then crashed. The
+  direct unit tests missed it; running the installed wheel showed it. A test now goes
+  through the CLI.
+- `doctor` gives one top-level `hint` with the installation page when labwc, grim or
+  dbus-daemon is missing, and that page now starts with the two supported ways.
+
+Validation: the host-request tests use a fake socket and fake sessions and
+notifications; no request was opened on a real desktop. A wheel installed in a clean
+environment printed its version and refused `host request`, `view` and `take` without a
+display. Full desktop suite on the build worker, rebased on #259 and #267, with Chromium
+and LibreOffice: all 69 modules OK (592 tests, 5 skipped: two where foot opened no
+window, no render node, no logind, visible mode).
+Not tested: a real viewer window, and the Ubuntu containers from the report.
+
 ## 2026-12-22 — LibreOffice's format dialog fell past the accessibility time limit (#258)
 
 The entry below says the "Use Word 2007 Format!" button was not in the accessibility

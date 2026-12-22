@@ -120,6 +120,38 @@ class ViewerTests(unittest.TestCase):
                         os.environ[key] = value
 
 
+class DisplayTests(unittest.TestCase):
+    def test_without_a_display_nothing_starts(self):
+        from unittest import mock
+
+        from agent_desktop import viewer
+
+        environment = {"PATH": "/nonexistent", "AGENT_DESKTOP_CLI": "agent-desktop"}
+        with (
+            mock.patch.dict(os.environ, environment, clear=True),
+            mock.patch.object(viewer, "request") as request,
+            mock.patch.object(viewer, "run_viewer") as run,
+        ):
+            for call, command in (
+                (lambda: viewer.view("abc"), "`agent-desktop view abc`"),
+                (lambda: viewer.take("abc"), "`agent-desktop take abc`"),
+                (
+                    lambda: viewer.take("abc", paste=True),
+                    "`agent-desktop take abc --paste`",
+                ),
+            ):
+                with self.assertRaises(core.DesktopError) as raised:
+                    call()
+                self.assertIn("DISPLAY is not set", str(raised.exception))
+                self.assertIn(command, str(raised.exception))
+            request.assert_not_called()
+            run.assert_not_called()
+            # With a display, the next check is the viewer itself.
+            os.environ["DISPLAY"] = ":9"
+            with self.assertRaisesRegex(core.DesktopError, "vncviewer"):
+                viewer.view("abc")
+
+
 class HostKeyboardTests(unittest.TestCase):
     def test_layout_detection_order(self):
         from unittest import mock

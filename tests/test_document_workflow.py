@@ -161,13 +161,19 @@ class DocumentWorkflowTests(unittest.TestCase):
             # saves without asking is accepted: the evaluator still requires the
             # .docx, with no .odt beside it.
             expected = doc.expected(initial)
-            found = wait_for(
-                lambda: (
-                    (doc.read(path) == expected and "saved")
-                    or self.button(session, "Use Word")
-                ),
-                timeout=30,
-            )
+            try:
+                found = wait_for(
+                    lambda: (
+                        (doc.read(path) == expected and "saved")
+                        or self.button(session, "Use Word")
+                    ),
+                    timeout=30,
+                )
+            except AssertionError:
+                self.fail(
+                    "neither saved nor asked for a format; last accessibility "
+                    f"read truncated by: {self.truncated_by}"
+                )
             if found == "saved":
                 log.append("saved without a format dialog")
             else:
@@ -203,11 +209,12 @@ class DocumentWorkflowTests(unittest.TestCase):
 
     def button(self, session, prefix):
         # The dialog may be untitled, so search the whole tree.
-        nodes = core.request(session, "ui", max_nodes=2000)["nodes"]
+        tree = core.request(session, "ui", max_nodes=2000)
+        self.truncated_by = tree["truncated_by"]
         return next(
             (
                 n
-                for n in nodes
+                for n in tree["nodes"]
                 if n.get("role") in ("button", "push button")
                 and (n.get("name") or "").startswith(prefix)
             ),

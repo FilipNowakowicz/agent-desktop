@@ -164,15 +164,19 @@ class Accessibility:
             node, "org.freedesktop.DBus.Properties", "Get", "ss", (interface, name)
         )[0][1]
 
-    def describe(self, node, actions=True):
-        role = self.call(node, ACCESSIBLE, "GetRoleName")[0]
-        name = self.get(node, ACCESSIBLE, "Name")
+    def state_bits(self, node):
         words = self.call(node, ACCESSIBLE, "GetState")[0]
-        bits = {
+        return {
             index
             for index in range(len(words) * 32)
             if words[index // 32] >> (index % 32) & 1
         }
+
+    def describe(self, node, actions=True, bits=None):
+        if bits is None:
+            bits = self.state_bits(node)
+        role = self.call(node, ACCESSIBLE, "GetRoleName")[0]
+        name = self.get(node, ACCESSIBLE, "Name")
         interfaces = set(self.call(node, ACCESSIBLE, "GetInterfaces")[0])
         record = {
             "id": node[0] + node[1],
@@ -322,14 +326,17 @@ class Accessibility:
                     truncated = truncated or "depth limit"
                     continue
                 try:
-                    record, showing = self.describe(node, actions)
+                    # State first: most of LibreOffice's elements are hidden, and
+                    # reading the rest of them used up the time budget (#258).
+                    bits = self.state_bits(node)
+                    if SHOWING not in bits:
+                        continue
+                    record, _ = self.describe(node, actions, bits)
                     children = self.children(node)
                 except (AccessibilityError, TimeoutError):
                     # Elements disappear while the tree is read (e.g. a closing
                     # window); counted, so absence is not claimed from a partial read.
                     unreadable += 1
-                    continue
-                if not showing:
                     continue
                 if (
                     is_window

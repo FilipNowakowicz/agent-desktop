@@ -3,6 +3,12 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- `desktop_ui` reads only the state of hidden elements, so large applications such
+  as LibreOffice are listed about three times faster and their dialogs no longer
+  fall past the time limit on a slow machine (#258).
+
 ## 0.1.0 - 2026-12-21
 
 First tagged release. Experimental, Linux only.

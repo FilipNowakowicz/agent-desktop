@@ -1758,9 +1758,14 @@ def render_tree(tree):
         lines.append(line)
     if tree["truncated"]:
         reason = tree.get("truncated_by") or "limit reached"
-        lines.append(
-            f"… truncated ({reason}): filter by app or window, or raise max_nodes"
-        )
+        advice = "filter by app or window"
+        if reason == "time limit":
+            advice += (
+                "; the applications answered slowly, so later windows may be missing"
+            )
+        else:
+            advice += ", or raise max_nodes"
+        lines.append(f"… truncated ({reason}): {advice}")
     if tree.get("unreadable"):
         lines.append(
             f"… incomplete: {tree['unreadable']} unreadable UI subtree(s); "

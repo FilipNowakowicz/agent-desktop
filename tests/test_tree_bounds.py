@@ -3,24 +3,31 @@
 import time
 import unittest
 
-from agent_desktop.atspi import REGISTRY, Accessibility
+from agent_desktop.atspi import ENABLED, REGISTRY, SHOWING, Accessibility
 
 
 class FakeTree(Accessibility):
     """A synthetic accessibility bus: `shape` maps a node to its children."""
 
-    def __init__(self, shape, delay=0.0, unnamed=False):
+    def __init__(self, shape, delay=0.0, unnamed=False, hidden=()):
         self.shape = shape
         self.delay = delay
         self.unnamed = unnamed
+        self.hidden = hidden
+        self.read = []
 
     def children(self, node):
+        self.read.append(node)
         return self.shape.get(node, [])
 
     def get(self, node, _interface, _name):
         return f"app{node[1]}"
 
-    def describe(self, node, actions=True):
+    def state_bits(self, node):
+        return {ENABLED} if node in self.hidden else {ENABLED, SHOWING}
+
+    def describe(self, node, actions=True, bits=None):
+        self.read.append(node)
         time.sleep(self.delay)
         name = "" if self.unnamed else f"button {node[1]}"
         role = "panel" if self.unnamed else "button"
@@ -53,6 +60,20 @@ class TreeBoundTests(unittest.TestCase):
         tree = FakeTree(chain(200), delay=0.01).tree(max_nodes=1000, budget=0.3)
         self.assertEqual(tree["truncated_by"], "time limit")
         self.assertLess(time.monotonic() - started, 1.0)
+
+    def test_only_the_state_of_a_hidden_element_is_read(self):
+        # LibreOffice: 716 of 928 elements hidden, the dialog's window last (#258).
+        app, main, dialog = ((":1.1", f"/{n}") for n in ("app", "main", "dialog"))
+        hidden = [(":1.1", f"/hidden{i}") for i in range(50)]
+        shape = {REGISTRY: [app], app: [main, dialog], main: hidden}
+        shape[hidden[0]] = [(":1.1", "/below")]
+        reader = FakeTree(shape, hidden=hidden)
+        tree = reader.tree(max_nodes=100)
+        self.assertEqual(
+            [n["id"] for n in tree["nodes"]], [":1.1/app", ":1.1/main", ":1.1/dialog"]
+        )
+        self.assertFalse(tree["truncated"])
+        self.assertFalse(set(reader.read) & {*hidden, (":1.1", "/below")})
 
     def test_cycles_terminate(self):
         shape = chain(3)

@@ -5,6 +5,32 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — LibreOffice's format dialog fell past the accessibility time limit (#258)
+
+The entry below says the "Use Word 2007 Format!" button was not in the accessibility
+tree on the workstation. It was. Every read had stopped at the 3 s limit with 18-26
+LibreOffice elements listed, and the dialog is LibreOffice's last window. The
+Firefox `.docx` test and `test_document_workflow`'s failed the same way; the tests did
+not look at `truncated`. With a 20 s budget the button was element 167 of 167.
+
+- Same LibreOffice (26.8.3.1, gtk3) and tree on both machines. A full read made
+  about 6450 D-Bus calls: 4.1-4.8 s on the workstation, 0.83-0.85 s on the worker.
+- 4343 of those calls read the role, name, interfaces, actions and children of 716
+  elements that are not showing, which were then dropped.
+- The rest is time per call: 0.74 against 0.13 ms. The workstation was in the
+  `power-saver` profile near 1.1 GHz. The profile was not switched to confirm that.
+- No effect: the dialog being open, or four busy cores (4.8 against 5.3 s).
+
+`Accessibility.tree` now reads an element's state first and nothing more if it is not
+showing: 2109 calls, 1.55 s on the workstation (1.83 s with four busy cores), the
+same 167 elements. The time-limit hint no longer suggests raising `max_nodes`. A
+machine about twice as slow again would still reach the limit; USAGE.md says so.
+
+Validation: `ruff check` and `ruff format --check`. On the workstation the three
+`.docx` tests that failed before passed, run together, as did both Chromium mixed
+tests, `test_ui` (7 skipped) and `test_interruptions`. Full desktop suite on the build
+worker, five modules at a time: 66 of 66 modules OK.
+
 ## 2026-12-22 — Chromium's own file dialog ignores Return (#256)
 
 `ChromiumMixedWorkflowTests` failed on the build worker and not on the workstation

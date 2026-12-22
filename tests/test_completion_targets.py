@@ -81,10 +81,12 @@ class CoverageTests(unittest.TestCase):
         self.assertIn("2 unreadable", rendered)
         self.assertNotIn("no accessible elements", rendered)
         self.assertEqual(core.render_tree(tree([])), "(no accessible elements)")
-        self.assertIn(
-            "time limit",
-            core.render_tree(tree([], truncated=True, truncated_by="time limit")),
-        )
+        slow = core.render_tree(tree([], truncated=True, truncated_by="time limit"))
+        self.assertIn("time limit", slow)
+        self.assertIn("later windows may be missing", slow)
+        self.assertNotIn("max_nodes", slow)  # More nodes would not help.
+        full = core.render_tree(tree([], truncated=True, truncated_by="node limit"))
+        self.assertIn("raise max_nodes", full)
 
     def test_filtering_retains_source_coverage(self):
         nodes = [

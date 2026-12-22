@@ -32,6 +32,27 @@ On the workstation the Chromium `.odt` test passed with the portal and with it h
 also on unchanged `main`, before it reaches the upload: LibreOffice's "Use Word 2007
 Format" button is on screen but not found in the accessibility tree. Not fixed here.
 
+## 2026-12-22 — A first-time user follows the v0.1.0 README
+
+Followed the README literally in clean Ubuntu 24.04 containers (rootless podman on the
+build worker, as root and as a sudo user) and the Nix path with a throwaway HOME, then
+drove the installed server with a small stdlib MCP client. Both installations passed
+`doctor --smoke`. Terminal, Mousepad, typing, screenshots, the control list, and
+Firefox on a local page all worked, also as root and without a session D-Bus.
+Where a newcomer stops, most common first:
+
+- Ubuntu's `firefox` package starts the snap. `desktop_browser` blamed a Firefox
+  "already running", and neither the README nor `doctor` mentioned Firefox. Mozilla's
+  apt package works, also over the installed launcher (`--allow-downgrades` is needed).
+- The README did not say that git, curl, `sudo` (root containers) and a new shell after
+  installing uv are needed, or that Nix may need its flakes features enabled.
+- INSTALL.md and INTEGRATIONS.md described only a checkout, unlike the README.
+- "Missing executable: labwc" and "Invalid session identifier" gave no next step.
+
+The documentation is fixed here; messages and behaviour follow in separate changes.
+Not covered: the Firefox snap itself (containers have no snapd; the 2026-10-06 VM run
+has that evidence) and `view`/`take`, which need a display.
+
 ## 2026-12-21 — First tagged release, 0.1.0 (#252)
 
 - `uv tool install git+…@v0.1.0` and the runtime flake by tag replace the checkout in

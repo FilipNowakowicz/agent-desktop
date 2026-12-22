@@ -36,7 +36,11 @@ agents. It does not require a particular model or cloud service.
 Two parts are installed separately: the Python package, and the desktop runtime
 (compositor and capture tools) that Python packages cannot supply.
 
-**1. The package**, with [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer:
+You need `git`, `curl` and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+On a fresh Ubuntu, `sudo apt-get install git curl` first. After installing uv, open
+a new shell so that `~/.local/bin` is on your PATH.
+
+**1. The package.** uv downloads a suitable Python (3.12 or newer) if you have none:
 
 ```sh
 uv tool install git+https://github.com/FilipNowakowicz/agent-desktop@v0.1.0
@@ -55,18 +59,37 @@ This puts `agent-desktop` and `agent-desktop-mcp` on your PATH.
     --out-link ~/.local/share/agent-desktop/runtime
   ```
 
-- **Ubuntu 24.04:**
+  If Nix says that `nix-command` or `flakes` is disabled, add
+  `--extra-experimental-features 'nix-command flakes'` after `nix`.
+
+- **Ubuntu 24.04** (the script installs packages with `sudo`; a container running as
+  root needs the `sudo` package too):
 
   ```sh
   curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.1.0/runtime/install-ubuntu.sh
   sh install-ubuntu.sh
   ```
 
-**3. Connect your agent.** For Claude Code:
+**3. Firefox, for web pages** (optional). `desktop_browser` drives the Firefox on your
+PATH, which the runtime does not include. Ubuntu's own `firefox` package is a snap and
+does not work in a private session; install
+[Mozilla's package](https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/INSTALL.md#firefox) instead.
+
+**4. Check it.** This creates, captures and destroys a test session, and names
+anything missing from the runtime:
+
+```sh
+agent-desktop doctor --smoke
+```
+
+**5. Connect your agent.** For Claude Code:
 
 ```sh
 claude mcp add --scope user agent-desktop -- agent-desktop-mcp
 ```
+
+Then ask it, for example, to "open a terminal in a private desktop, run `uname -a`
+and show me a screenshot".
 
 Other MCP clients run `agent-desktop-mcp` over stdio; see
 [integrations](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/INTEGRATIONS.md).
@@ -83,14 +106,10 @@ On other distributions, install the same tools with the package manager:
 | `xwayland` | Optional X11 application support |
 | `wayvnc`, TigerVNC `vncviewer` | Optional observer and interactive takeover |
 | `at-spi2-core` | Optional semantic UI access; coverage depends on the application |
+| Firefox, not as a snap | Optional web page access with `desktop_browser` |
 
-Package names and versions differ between distributions. Run preflight before
-creating a session:
-
-```sh
-agent-desktop doctor
-agent-desktop doctor --smoke  # create, capture and destroy a test session
-```
+Package names and versions differ between distributions. Run
+`agent-desktop doctor --smoke` before creating a session.
 
 Stock wlroots 0.19.3 and 0.20.2 have a reproduced intermittent X11 mapping failure.
 wlroots 0.20.3 has the fix. See the optional [project-local runtime repair](https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/README.md) when using
@@ -141,6 +160,9 @@ the client at the server:
   }
 }
 ```
+
+A client started from the desktop menu may not have `~/.local/bin` on its PATH. If it
+cannot find the server, use the absolute path that `command -v agent-desktop-mcp` prints.
 
 The server tells the agent the screenshot → act → verify loop and how to ask a
 person for help (logins, 2FA, CAPTCHAs). This repository's `.mcp.json` already

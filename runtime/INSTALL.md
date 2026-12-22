@@ -1,7 +1,9 @@
 # Installing the desktop runtime
 
-The Python package and the desktop runtime are installed separately. Python always
-comes from the repository: `uv sync`, then `uv run agent-desktop ...`. The desktop
+The Python package and the desktop runtime are installed separately. This page uses a
+checkout of the repository. If you installed the package with `uv tool install` as in
+the [README](../README.md#installation), skip the clone, use the README's runtime
+commands, and run `agent-desktop` without `uv run`. The desktop
 runtime is the compositor and session tools, and comes from one of the two supported paths
 below. Fedora and Arch also run in CI (see `.github/workflows/checks.yml`), but they
 are not documented installation targets yet. CI runs them in containers without
@@ -74,6 +76,28 @@ the same existing-buffer check, but CI has not observed the X11 mapping failure
 there. CI runs 100 loaded Xwayland repetitions on stock Ubuntu packages, which
 bounds the risk but does not prove it absent. If X11 windows fail to appear,
 report it with the `doctor` output.
+
+## Firefox
+
+`desktop_browser` needs a `firefox` on PATH; the runtime does not include one, and
+everything else works without it. On Ubuntu, `apt install firefox` installs a launcher
+for the Firefox snap, which opens no window in a private session. Use
+[Mozilla's apt repository](https://support.mozilla.org/en-US/kb/install-firefox-linux)
+instead:
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg |
+  sudo tee /etc/apt/keyrings/packages.mozilla.org.asc > /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" |
+  sudo tee /etc/apt/sources.list.d/mozilla.list
+printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' |
+  sudo tee /etc/apt/preferences.d/mozilla
+sudo apt-get update && sudo apt-get install -y --allow-downgrades firefox
+```
+
+This replaces the launcher at `/usr/bin/firefox`. An installed Firefox snap and its
+profile stay, but `firefox` then starts Mozilla's build, which has its own profile.
 
 ## What each tool is for
 

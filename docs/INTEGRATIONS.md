@@ -21,12 +21,16 @@ A generic client configuration looks like:
 {
   "mcpServers": {
     "agent-desktop": {
-      "command": "uv",
-      "args": ["--directory", "/absolute/path/to/agent-desktop", "run", "agent-desktop-mcp"]
+      "command": "agent-desktop-mcp"
     }
   }
 }
 ```
+
+If the client cannot find the command (one started from the desktop menu may not have
+`~/.local/bin` on its PATH), use the absolute path from `command -v agent-desktop-mcp`.
+To run a checkout instead, set `"command": "uv"` and `"args": ["--directory",
+"/absolute/path/to/agent-desktop", "run", "agent-desktop-mcp"]`.
 
 The client should pass the user runtime environment (`XDG_RUNTIME_DIR` and, for
 visible mode, `WAYLAND_DISPLAY`). Without `XDG_RUNTIME_DIR` (containers, cron,
@@ -56,16 +60,18 @@ Ubuntu packages installed, no further environment setup is needed.
 
 The project file applies only to sessions started in this repository. To give
 every Claude Code session on the machine the desktop tools, register the server
-at user scope with the checkout's absolute path:
+at user scope, either the installed command or a checkout by its absolute path:
 
 ```sh
+claude mcp add --scope user agent-desktop -- agent-desktop-mcp
+# or, from a checkout:
 claude mcp add --scope user agent-desktop -- \
   uv --directory /path/to/agent-desktop run agent-desktop-mcp
 ```
 
 The server's instructions (sessions, host requests, login handoff) reach the
-client with the tools, so no separate skill or prompt is needed. The server runs
-whatever is checked out at that path.
+client with the tools, so no separate skill or prompt is needed. With the second form
+the server runs whatever is checked out at that path.
 
 #### Asking in Claude Code
 

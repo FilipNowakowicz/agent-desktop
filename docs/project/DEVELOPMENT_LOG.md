@@ -119,6 +119,16 @@ missed its 1.0 s bound by 0.09 s and passed when run alone. `test_mixed_workflow
 failed two Chromium upload tests, also when run alone; `main` before these changes
 fails the same two.
 
+## 2026-12-22 — `send` no longer describes short values
+
+The reply's SHA-256 and prefix gave away a short value: for a 4-digit PIN the default
+prefix is the PIN, and a 6-digit code is found from its digest in under a second. A
+value under 16 bytes now gets only its size, and a prefix is at most a quarter of the
+value.
+
+Validation: a unit test for a PIN, a 6-digit code and a 16-character value fails
+before and passes after.
+
 ## 2026-12-21 — desktop_browser reaches iframes (#246)
 
 Support chat widgets, payment and login forms often live in an iframe, which

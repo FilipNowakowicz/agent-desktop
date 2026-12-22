@@ -628,6 +628,7 @@ def private_path(home, to_file):
 
 MAX_NEW_FOLDERS = 3  # missing levels private_path creates outside the home
 SECRET_BYTES = 64 * 1024
+SECRET_SHORT = 16  # send describes a shorter value only by its size
 SECRET_COMMAND_SECONDS = 60
 SAVE_BYTES = 8 * 1024 * 1024  # under the 16 MiB BiDi message limit
 DOWNLOAD_SECONDS = 120  # default wait for a download to finish
@@ -2155,13 +2156,19 @@ class Worker:
             value = value.strip()
         if not value:
             raise ValueError("The value is empty")
-        result = {
-            "sent": True,
-            "bytes": len(value),
-            "sha256": hashlib.sha256(value).hexdigest(),
-        }
-        if reveal:
-            result["prefix"] = value.decode(errors="replace")[:reveal]
+        result = {"sent": True, "bytes": len(value)}
+        if len(value) < SECRET_SHORT:
+            # A PIN or one-time code: its digest can be reversed by trying every
+            # value, and a prefix is much or all of it.
+            result["note"] = (
+                f"Shorter than {SECRET_SHORT} bytes, so no digest or prefix is "
+                "given: they would reveal it"
+            )
+        else:
+            result["sha256"] = hashlib.sha256(value).hexdigest()
+            if reveal:
+                shown = value.decode(errors="replace")
+                result["prefix"] = shown[: min(reveal, len(shown) // 4)]
         if cookie_count is not None:
             result["cookies"] = cookie_count
         if to_file is not None:

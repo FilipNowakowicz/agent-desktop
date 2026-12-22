@@ -94,6 +94,32 @@ class CookieExportTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertTrue(path.read_text().endswith("\n"))
 
+    def test_a_short_value_is_described_only_by_its_size(self):
+        for value, described in (
+            (b"4821", False),
+            (b"123456", False),
+            (b"0123456789abcdef", True),
+        ):
+            with (
+                self.subTest(value=value),
+                mock.patch("agent_desktop.worker.read_selection", return_value=value),
+            ):
+                worker = self.worker()
+                worker.info["wayland_display"] = "none"
+                sent = worker.send_secret(
+                    {
+                        "source": "clipboard",
+                        "to_file": "value",
+                        "overwrite": True,
+                        "reveal": 8,
+                    },
+                    TARGET,
+                )
+                self.assertEqual((self.home / "value").read_bytes(), value)
+                self.assertEqual(sent["bytes"], len(value))
+                self.assertEqual("sha256" in sent, described)
+                self.assertEqual(sent.get("prefix"), "0123" if described else None)
+
     def test_never_from_the_persons_firefox(self):
         with self.assertRaisesRegex(ValueError, "private sessions only"):
             self.worker("host").send_secret(

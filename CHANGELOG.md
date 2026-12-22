@@ -3,6 +3,11 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- A failed `element` wait or `expect` says when the words are in an element's text or
+  value instead of its name, or the reverse for `text`, and which argument to use.
+
 ## 0.2.0 - 2026-12-22
 
 The first version on [PyPI](https://pypi.org/project/agent-desktop/). To move there from

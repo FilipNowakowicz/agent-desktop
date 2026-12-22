@@ -3,13 +3,16 @@
 import json
 import os
 import shutil
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 import test_actions
 from test_runtime import wait_for
 
 from agent_desktop import core
-from agent_desktop.worker import TRACE_BYTES, trace_arguments
+from agent_desktop.worker import TRACE_BYTES, Worker, trace_arguments
 
 
 class TraceArgumentTests(unittest.TestCase):
@@ -33,8 +36,36 @@ class TraceArgumentTests(unittest.TestCase):
         self.assertEqual(
             trace_arguments({"key": "t", "modifiers": ["shift"]})["key"], "<character>"
         )
+        # Shift alone spells a capital or a symbol.
+        self.assertEqual(trace_arguments({"key": "shift+S"})["key"], "<character>")
+        self.assertEqual(
+            trace_arguments({"key": "ctrl+shift+s"})["key"], "ctrl+shift+s"
+        )
+        self.assertEqual(trace_arguments({"key": "shift+Tab"})["key"], "shift+Tab")
         launch = trace_arguments({"argv": ["/usr/bin/curl", "-u", "user:pass"]})
         self.assertEqual(launch, {"program": "curl", "argc": 3})
+
+
+class TraceErrorTests(unittest.TestCase):
+    def test_a_browser_error_keeps_no_page_text(self):
+        with tempfile.TemporaryDirectory(prefix="desktop-trace-") as directory:
+            worker = Worker.__new__(Worker)
+            worker.root = Path(directory)
+            worker.control = {"owner": "agent"}
+            worker.toplevels = mock.Mock(current=lambda: [])
+            for operation, error in (
+                ("browser", '3 elements match \'.k\' ({"value": "typed-by-user"})'),
+                ("focus", "Unknown window: w99"),
+            ):
+                trace = worker.trace_start({"operation": operation, "action": "click"})
+                worker.trace_finish(
+                    trace, {"ok": False, "error": f"ValueError: {error}"}
+                )
+            lines = (worker.root / "trace.jsonl").read_text().splitlines()
+        self.assertEqual(
+            [json.loads(line)["error"] for line in lines],
+            ["ValueError: ambiguous", "ValueError: Unknown window: w99"],
+        )
 
 
 @unittest.skipUnless(

@@ -15,6 +15,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_runtime import CHROMIUM, wait_for
 
@@ -27,6 +28,58 @@ class ProfileNameTests(unittest.TestCase):
         for name in ("", "../x", "UPPER", "a/b", ".hidden", "x" * 33, 5):
             with self.subTest(name=name), self.assertRaises(core.DesktopError):
                 core.profile_path(name)
+
+
+class PrivateStateTests(unittest.TestCase):
+    """Profile names, notes and sessions are not for other users of the machine."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="desktop-state-")
+        self.addCleanup(directory.cleanup)
+        self.home = Path(directory.name)
+        patch = mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.home / "s")})
+        patch.start()
+        self.addCleanup(patch.stop)
+        os.environ.pop("AGENT_DESKTOP_STATE_DIR", None)
+        self.addCleanup(os.umask, os.umask(0o022))
+
+    def modes(self, *paths):
+        return [p.stat().st_mode & 0o777 for p in paths]
+
+    def test_every_level_is_private(self):
+        root = core.state_root()
+        profile = core.profile_path("work")
+        core.private_state(profile / "home")
+        levels = root, root / "profiles", profile, profile / "home"
+        self.assertEqual(self.modes(*levels), [0o700] * 4)
+        core.profile_lock(core.profile_path("other"))
+        self.assertEqual(self.modes(*levels), [0o700] * 4)
+
+    def test_a_first_import_leaves_nothing_open(self):
+        source = self.home / "firefox"
+        source.mkdir()
+        connection = sqlite3.connect(source / "cookies.sqlite")
+        connection.execute(FIREFOX_COOKIES)
+        connection.commit()
+        connection.close()
+        cookies.import_firefox_cookies("work", ["example.com"], source)
+        root = core.state_root()
+        folders = [root, *(p for p in root.rglob("*") if p.is_dir())]
+        self.assertGreater(len(folders), 4)
+        self.assertEqual({m for m in self.modes(*folders)}, {0o700})
+
+    def test_an_open_directory_is_closed_unless_the_person_chose_it(self):
+        root = core.state_root()
+        (root / "profiles/work/home").mkdir(parents=True)
+        core.private_state(root / "profiles/work/home")
+        self.assertEqual(
+            self.modes(root, root / "profiles", root / "profiles/work"), [0o700] * 3
+        )
+        chosen = self.home / "chosen"
+        chosen.mkdir()
+        os.environ["AGENT_DESKTOP_STATE_DIR"] = str(chosen)
+        core.private_state()
+        self.assertEqual(self.modes(chosen), [0o755])
 
 
 # The moz_cookies table as Firefox 14x creates it (schema version 16).

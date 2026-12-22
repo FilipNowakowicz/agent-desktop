@@ -386,7 +386,7 @@ def import_firefox_cookies(profile, sites, source=None):
     indexes = [columns.index(c) for c in key]
     rows = [r for r in rows if tuple(r[i] for i in indexes) not in replaced]
     home = path / "home"
-    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    core.private_state(home)
     if path.is_symlink() or home.is_symlink():
         raise core.DesktopError("Unsafe profile directory")
     with core.profile_lock(path).open("a") as lock:
@@ -397,7 +397,7 @@ def import_firefox_cookies(profile, sites, source=None):
                 f"Profile {profile} is in use by a session; destroy it first"
             ) from None
         target = home / SESSION_FIREFOX
-        target.mkdir(parents=True, exist_ok=True, mode=0o700)
+        core.private_state(target)
         database = target / "cookies.sqlite"
         created = not database.exists()
         connection = sqlite3.connect(database)

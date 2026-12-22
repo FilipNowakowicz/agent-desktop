@@ -664,7 +664,7 @@ def desktop_browser(
     absolute path in your own scratch folder; overwrite to replace) or
     to a command's stdin (to_command=["gh", "secret", "set", "NAME"]; its output
     is discarded). The reply has only its bytes, sha256 and a prefix of reveal
-    characters (default 4, 0 for none). Ambiguous matches are refused unlisted.
+    characters (default 4, 0 for none), and only bytes for a value under 16 bytes. Ambiguous matches are refused unlisted.
     When a shell tool (curl, yt-dlp) needs the browser's login, use
     source="cookies" with site="example.com": it writes the live cookies for
     that site as a Netscape cookies.txt and returns only their count. The file

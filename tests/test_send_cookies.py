@@ -4,6 +4,7 @@ import functools
 import http.server
 import json
 import os
+import resource
 import shutil
 import stat
 import tempfile
@@ -65,6 +66,21 @@ class CookieExportTests(unittest.TestCase):
         self.assertNotIn("unrelated", text)
         self.assertNotIn("lookalike", text)
 
+    def test_a_value_that_does_not_fit_is_an_error(self):
+        # A file size limit stands in for a full disk: the first write is short.
+        worker = self.worker()
+        old = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (40, old[1]))
+        try:
+            with self.assertRaisesRegex(ValueError, "Not written"):
+                worker.send_secret(
+                    {"source": "cookies", "site": "uni.example", "to_file": "c.txt"},
+                    TARGET,
+                )
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, old)
+        self.assertFalse((self.home / "c.txt").exists())
+
     def test_bad_sites_and_empty_jars_are_refused(self):
         for site in (None, "", "uni", "a b.example", "*.example"):
             with self.assertRaisesRegex(ValueError, "needs site"):
@@ -93,6 +109,32 @@ class CookieExportTests(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(sent))
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertTrue(path.read_text().endswith("\n"))
+
+    def test_a_short_value_is_described_only_by_its_size(self):
+        for value, described in (
+            (b"4821", False),
+            (b"123456", False),
+            (b"0123456789abcdef", True),
+        ):
+            with (
+                self.subTest(value=value),
+                mock.patch("agent_desktop.worker.read_selection", return_value=value),
+            ):
+                worker = self.worker()
+                worker.info["wayland_display"] = "none"
+                sent = worker.send_secret(
+                    {
+                        "source": "clipboard",
+                        "to_file": "value",
+                        "overwrite": True,
+                        "reveal": 8,
+                    },
+                    TARGET,
+                )
+                self.assertEqual((self.home / "value").read_bytes(), value)
+                self.assertEqual(sent["bytes"], len(value))
+                self.assertEqual("sha256" in sent, described)
+                self.assertEqual(sent.get("prefix"), "0123" if described else None)
 
     def test_never_from_the_persons_firefox(self):
         with self.assertRaisesRegex(ValueError, "private sessions only"):

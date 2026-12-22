@@ -496,7 +496,8 @@ def desktop_wait(
     ("section/key", e.g. "org/xfce/mousepad/preferences/view/tab-width") equal
     to `value`.
     Returns satisfied=false at the timeout (at most 120 s); when no window
-    matched, open_windows lists the titles and app_ids that do exist.
+    matched, open_windows lists the titles and app_ids that do exist, and
+    exited_applications the launched applications that have ended (137: killed).
     """
     return core.wait(
         session,

@@ -1470,6 +1470,14 @@ def wait(
                     {"title": w["title"], "app_id": w["app_id"]}
                     for w in request(session, "windows", controller)["windows"]
                 ]
+                # The awaited window may never open: its application is gone.
+                exited = [
+                    app
+                    for app in request(session, "status", controller)["applications"]
+                    if app["exit_code"] is not None
+                ]
+                if exited:
+                    failed["exited_applications"] = exited
             return failed
         time.sleep(0.2 if wants_element else 0.05)
 

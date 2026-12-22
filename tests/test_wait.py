@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import signal
 import tempfile
 import time
 import unittest
@@ -88,6 +89,18 @@ class WaitTests(unittest.TestCase):
         core.request(self.session, "key", key="F4", modifiers=["alt"])
         gone = core.wait(self.session, title="Quiet", gone=True, timeout=10)
         self.assertTrue(gone["satisfied"], gone)
+
+    def test_missing_window_names_exited_applications(self):
+        running = core.request(self.session, "launch", argv=["sleep", "60"])
+        alive = core.wait(self.session, title="Absent", timeout=0.3)
+        self.assertNotIn("exited_applications", alive)
+        os.kill(running["pid"], signal.SIGKILL)
+        dead = core.wait(self.session, title="Absent", timeout=1)
+        self.assertEqual(dead["reason"], "no window")
+        self.assertEqual(
+            [app["pid"] for app in dead["exited_applications"]], [running["pid"]]
+        )
+        self.assertNotEqual(dead["exited_applications"][0]["exit_code"], 0)
 
     def test_plain_pause_and_sequence_hint(self):
         paused = core.wait(self.session, seconds=0.3)

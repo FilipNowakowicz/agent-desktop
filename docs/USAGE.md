@@ -91,7 +91,10 @@ had not chosen in daily use were removed from the default list
 or `--gone` for its disappearance), then until the screen has not changed for
 `--stable-ms`, ignoring changes of at most 400 px² such as a blinking caret. It
 returns `satisfied: false` at the timeout instead of failing; when no window
-matched, `open_windows` lists the titles and app ids that do exist.
+matched, `open_windows` lists the titles and app ids that do exist, and
+`exited_applications` the pid and exit code of launched applications that have
+ended (137 means killed). A launcher that hands over to another process and ends
+is listed too.
 With accessibility, `--element NAME`, `--role ROLE` and `--text TEXT` wait for a
 matching UI element (e.g. a "Saved" label or a field containing a value), or for
 its disappearance with `--gone`, so an action's outcome can be verified without a

@@ -5,6 +5,19 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — A failed window wait names the applications that have exited
+
+In the v0.1.1 evaluation, three agents waited for Writer's window after Writer had been
+killed. Each wait ran to its timeout (10, 10 and 45 s) and said only "no window". The
+reply now also has `exited_applications`: pid and exit code of launched applications
+that have ended. The wait still runs to its timeout, because a launcher may exit while
+its window is yet to open; ending early would need to tell those two cases apart.
+
+Validation: a new desktop test kills a launched process and reads the reply. Ruff. Full
+desktop suite on the build worker, five modules at a time, with Firefox, Chromium and
+LibreOffice: 69 of 69 modules OK. Repeated after merging #274-#279, seven modules at a
+time: 68 of 69. `test_takeover_long_steps` missed its 1.0 s bound by 0.17 s and then passed
+three times alone. Not tested with an agent.
 ## 2026-12-22 — v0.1.1 evaluation: 42 of 83 planned runs, 41 passed
 
 [EVALUATION.md](../EVALUATION.md) reports the runs of the protocol from #272. The driver

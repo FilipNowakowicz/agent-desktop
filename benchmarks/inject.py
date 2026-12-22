@@ -5,6 +5,9 @@ lines that started during this run), SIGKILL a target's processes in the
 session. Targets are found among the processes carrying the session token, by
 executable name or command line; the worker target is the session worker.
 A helper target waits, after N calls, until a durable job's helper runs.
+
+`TARGET@eN` fires instead once the task's service has received N effects (a
+save, a stored upload), so the kill lands after committed work.
 """
 
 import json
@@ -18,11 +21,19 @@ TARGETS = ("office", "browser", "helper", "worker")
 
 
 def parse(value):
-    """`TARGET@N` -> (target, N)."""
-    target, _, calls = value.partition("@")
-    if target not in TARGETS or not calls.isdecimal():
-        raise ValueError(f"expected TARGET@N, TARGET one of {', '.join(TARGETS)}")
-    return target, int(calls)
+    """`TARGET@N` -> (target, N); `TARGET@eN` -> (target, N, "effects")."""
+    target, _, when = value.partition("@")
+    number = when.removeprefix("e")
+    if target not in TARGETS or not number.isdecimal():
+        raise ValueError(
+            f"expected TARGET@N or TARGET@eN, TARGET one of {', '.join(TARGETS)}"
+        )
+    return (target, int(number), "effects") if when != number else (target, int(number))
+
+
+def label(injection):
+    """The option text parse() read."""
+    return f"{injection[0]}@{'e' if len(injection) > 2 else ''}{injection[1]}"
 
 
 def describe(pid):
@@ -51,16 +62,31 @@ class Injector:
     """Kill `target` in a session after `calls` completed tool calls.
 
     `owned` returns the session's processes (worker.owned_processes for its
-    token); `worker_pid` is the session worker's, for the worker target.
+    token); `worker_pid` is the session worker's, for the worker target. With
+    `trigger` "effects", `calls` counts what `effects()` returns instead.
     """
 
-    def __init__(self, target, calls, call_log, owned, worker_pid=None, poll=0.02):
+    def __init__(
+        self,
+        target,
+        calls,
+        trigger="calls",
+        *,
+        call_log,
+        owned,
+        worker_pid=None,
+        effects=None,
+        poll=0.02,
+    ):
+        if trigger == "effects" and effects is None:
+            raise ValueError("this task does not count its effects")
         self.target, self.calls, self.poll = target, calls, poll
+        self.trigger, self.effects = trigger, effects
         self.call_log, self.owned, self.worker_pid = Path(call_log), owned, worker_pid
         self.started = time.time()
         self.done = threading.Event()
         self.fired = threading.Event()
-        self.record = {"target": target, "after_calls": calls, "fired": False}
+        self.record = {"target": target, f"after_{trigger}": calls, "fired": False}
         self.thread = threading.Thread(target=self.run, daemon=True)
 
     def start(self):
@@ -95,11 +121,12 @@ class Injector:
     def run(self):
         while not self.done.is_set():
             calls = self.completed_calls()
-            if calls >= self.calls and self.kill(self.victims(), calls):
+            count = self.effects() if self.trigger == "effects" else calls
+            if count >= self.calls and self.kill(self.victims(), calls, count):
                 return
             self.done.wait(self.poll)
 
-    def kill(self, victims, calls):
+    def kill(self, victims, calls, count):
         killed = []
         for pid, comm in victims:
             try:
@@ -114,6 +141,8 @@ class Injector:
                 seconds_after_start=round(time.time() - self.started, 1),
                 killed=killed,
             )
+            if self.trigger == "effects":
+                self.record["effects_at_fire"] = count
             self.fired.set()
         return bool(killed)
 

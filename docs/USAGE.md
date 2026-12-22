@@ -142,6 +142,13 @@ keyboard; Chromium accepted `press` on a settings radio button without changing
 it; Chromium exposes only the part of a page it has rendered, so scroll before
 waiting for an element further down.
 
+Chromium's "Open File" dialog comes from the desktop portal when the session can
+start one (`xdg-desktop-portal` with a file chooser backend such as
+`xdg-desktop-portal-gtk`), and Return accepts a typed path. Without a portal
+Chromium shows its own GTK dialog, where Return usually does nothing: type the
+path, then click **Open** with the pointer. In both cases check that the page
+names the chosen file.
+
 ## Scoped state checks (experimental)
 
 `agent-desktop check SESSION 'JSON'` and script

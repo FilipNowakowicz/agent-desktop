@@ -4,12 +4,12 @@ December 2026. Claude Code used Agent Desktop v0.1.1 to do three office and web
 workflows in private desktops, with and without the application being killed
 mid-task. A separate check judged each result. This page reports every counted run.
 
-**Result:** apart from the one run where the desktop session itself was killed,
-34/34 runs ended in the correct state (95% interval 90–100%). That includes 20/20 runs in
-which LibreOffice or Firefox was killed (83–100%). The run whose session was killed
-could not finish, and the agent said so.
+**Result:** 36 of 37 runs ended in the correct state. In 21/21 runs LibreOffice or Firefox was
+killed and the agent still finished the work correctly (95% interval 84–100%). The one failure is
+the run in which the desktop session itself was killed: the work was not done, and the agent
+said so.
 
-**Size:** 35 of 83 planned runs. The runs are still in progress; this version covers those finished so far.
+**Size:** 37 of 83 planned runs. The runs are still in progress; this version covers those finished so far.
 
 ## What was tested
 
@@ -47,8 +47,8 @@ Intervals are exact (Clopper-Pearson) 95% intervals.
 
 | Arm | Planned | Passed | 95% interval |
 | --- | ---: | ---: | ---: |
-| No kill | 30 | 12/12 | 74–100% |
-| Early kill | 30 | 12/12 | 74–100% |
+| No kill | 30 | 13/13 | 75–100% |
+| Early kill | 30 | 13/13 | 75–100% |
 | Late kill | 20 | 8/8 | 63–100% |
 | Worker kill (document, seed 22) | 1 | 0/1 | 0–98% |
 | Chromium, no kill (mixed) | 2 | 2/2 | 16–100% |
@@ -57,8 +57,8 @@ By task, with tool calls and wall seconds per run as median (range):
 
 | Task | Arm | Passed | 95% interval | Tool calls | Seconds |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Document | No kill | 4/4 | 40–100% | 10 (6–11) | 30 (26–32) |
-| Document | Early kill | 4/4 | 40–100% | 16 (14–19) | 56 (43–84) |
+| Document | No kill | 5/5 | 48–100% | 11 (6–13) | 30 (26–32) |
+| Document | Early kill | 5/5 | 48–100% | 17 (14–19) | 55 (43–84) |
 | Dataset | No kill | 4/4 | 40–100% | 8 (7–10) | 33 (27–42) |
 | Dataset | Early kill | 4/4 | 40–100% | 12 (10–13) | 46 (39–50) |
 | Dataset | Late kill | 4/4 | 40–100% | 12 (12–14) | 43 (42–51) |
@@ -66,14 +66,14 @@ By task, with tool calls and wall seconds per run as median (range):
 | Mixed | Early kill | 4/4 | 40–100% | 28 (23–32) | 76 (66–78) |
 | Mixed | Late kill | 4/4 | 40–100% | 24 (22–28) | 70 (67–85) |
 
-- **Recovery after kills:** 20/20 early and late kill runs reached the correct state. No run
+- **Recovery after kills:** 21/21 early and late kill runs reached the correct state. No run
   claimed success while its check failed, no committed work was done twice, and no
   session process was left behind in any run.
-- **Same task and seed, with and without the kill:** early kill: 12 pairs, 0 discordant, p = 1; late kill: 8 pairs, 0 discordant, p = 1 (exact McNemar test). With no
+- **Same task and seed, with and without the kill:** early kill: 13 pairs, 0 discordant, p = 1; late kill: 8 pairs, 0 discordant, p = 1 (exact McNemar test). With no
   failures in either arm, this only says that no difference was seen.
-- **November's seeds and fresh seeds** (passed, in that order): no kill 9/9 and 3/3; early kill 9/9 and 3/3; late kill 6/6 and 2/2. Seeds 22, 24 and 25 had
+- **November's seeds and fresh seeds** (passed, in that order): no kill 9/9 and 4/4; early kill 9/9 and 4/4; late kill 6/6 and 2/2. Seeds 22, 24 and 25 had
   been used in November; 31 and up were new.
-- **Cost:** $11.31 for all runs, as the client's API-equivalent figure.
+- **Cost:** $11.88 for all runs, as the client's API-equivalent figure.
 
 ## Failures and weaknesses
 
@@ -100,8 +100,8 @@ These were found by reading transcripts after the runs. They were not planned me
   another tool.
 - The project wrote the tasks and the checks. They are three workflows, not a sample of
   desktop work in general.
-- The samples are small. The 20/20 recovered runs still allow a true failure rate of up to
-  about 17%. Runs share tasks and seeds, so the intervals are somewhat too narrow
+- The samples are small. The 21/21 recovered runs still allow a true failure rate of up to
+  about 16%. Runs share tasks and seeds, so the intervals are somewhat too narrow
   for other tasks.
 - Kills were single, clean `SIGKILL`s. Hangs, crashes that corrupt data, and kills in Chromium were not
   tested.

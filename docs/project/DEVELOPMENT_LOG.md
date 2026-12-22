@@ -26,6 +26,25 @@ session and read through the worker and the CLI, and the listing rules without a
 All five tests fail on the old code. Not tested with an agent. Full suite and Checks
 matrix: see the pull request.
 
+## 2026-12-22 — A failed element wait names the argument to use
+
+In the head-to-head runs, an agent checked its edit in LibreOffice with an `expect` on
+`element`. Paragraphs have text but no accessible name, so the check failed although the
+edit was right. A wait that ends with "no element" now has a `hint` when the words are in
+a visible element's text or value instead of its name, or the reverse. Decisions:
+
+- What matches is unchanged, and the wait still runs to its timeout.
+- The hint appears only if the suggested call would match, so `role`, `state` and the
+  window still count. With both `element` and `text` given there is none.
+- It quotes neither the element nor the searched words, so it cannot carry a secret into
+  a reply, a script's error or an operation record.
+- A step's `expect` has it as `stopped.hint`; a script's `wait` adds it to its error.
+
+Validation: `tests/test_wait_hint.py` on a fixed tree and on a real zenity dialog. On the
+old code five of its seven tests fail; the other two check that matching is unchanged and
+that no hint appears where it would not help. Not tested with an agent or LibreOffice.
+Full suite and Checks matrix: see the pull request.
+
 ## 2026-12-22 — 0.2.0 prepared, first version for PyPI
 
 The minor version changes because `host start`, `host request` and `host approve` work

@@ -1515,6 +1515,7 @@ def wait(
         )
     wants_element = any(v is not None for v in (element, role, text, state))
     element_gone = gone and not wants_window
+    listed = []  # the nodes of the latest check, for the hint of a failed wait
 
     def element_matches(node):
         return node_matches(node, element, role, text, state, exact)
@@ -1523,6 +1524,7 @@ def wait(
         """(satisfied, reason, windows, elements) from one round of checks
         (separate requests, so not an atomic snapshot)."""
         windows, elements = [], []
+        listed.clear()
         if target is not None:
             reason = file_condition(target, contains, key, value)
             if reason:
@@ -1560,6 +1562,7 @@ def wait(
                     max_nodes=2000,
                     **({"window": scope} if scope is not None else {}),
                 )
+                listed.extend(tree["nodes"])
                 elements += [n for n in tree["nodes"] if element_matches(n)]
                 truncated = truncated or tree["truncated"]
                 unreadable = unreadable or bool(tree.get("unreadable"))
@@ -1620,6 +1623,10 @@ def wait(
                 ]
                 if exited:
                     failed["exited_applications"] = exited
+            if reason == "no element":
+                hint = other_field_hint(listed, element, role, text, state)
+                if hint:
+                    failed["hint"] = hint
             return failed
         time.sleep(0.2 if wants_element else 0.05)
 
@@ -1651,6 +1658,29 @@ def ui_complete(tree):
         and type(tree.get("unreadable")) is int
         and tree["unreadable"] == 0
     )
+
+
+def other_field_hint(nodes, element=None, role=None, text=None, state=None):
+    """Which argument to use when an unmatched `element` (name) is in the text or
+    value of a visible node, or an unmatched `text` in a name; else None.
+
+    Only for a node that the suggested call would match. The hint never quotes
+    the node's name, text or value, nor the words that were searched."""
+    if (element is None) == (text is None):
+        return None  # With both, moving one would collide with the other.
+    for node in nodes:
+        if element is not None and node_matches(node, None, role, element, state):
+            field = "text" if element in str(node.get("text") or "") else "value"
+            return (
+                f"No element has this name, but a visible element has it in its "
+                f"{field}: use text instead of element"
+            )
+        if text is not None and node_matches(node, text, role, None, state):
+            return (
+                "No element has this in its text or value, but a visible element "
+                "has it in its name: use element instead of text"
+            )
+    return None
 
 
 def resolve_element(
@@ -2003,6 +2033,8 @@ def dispatch_steps(
                 )
                 result["stopped"]["step"] = index
                 result["stopped"]["expectation"] = True
+                if "hint" in expected:
+                    result["stopped"]["hint"] = expected["hint"]
                 return result
         elif action == "screenshot":
             # A window that opened meanwhile is still a surprise to the next step.

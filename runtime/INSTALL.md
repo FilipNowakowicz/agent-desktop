@@ -1,5 +1,9 @@
 # Installing the desktop runtime
 
+There are two supported ways: [Nix](#nixos-or-any-linux-with-nix), with `nix build` and
+`--out-link ~/.local/share/agent-desktop/runtime`, or, on
+[Ubuntu 24.04](#ubuntu-2404-lts), `runtime/install-ubuntu.sh`.
+
 The Python package and the desktop runtime are installed separately. This page uses a
 checkout of the repository. If you installed the package with `uv tool install` as in
 the [README](../README.md#installation), skip the clone, use the README's runtime

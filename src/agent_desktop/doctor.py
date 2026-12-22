@@ -217,13 +217,25 @@ def renderer():
     return result
 
 
+RUNTIME_TOOLS = {
+    "labwc": "the private compositor",
+    "grim": "screenshots",
+    "dbus-daemon": "the session's private bus",
+}
+RUNTIME_HINT = (
+    "The desktop runtime is missing or incomplete. Install it with Nix, or with "
+    f"install-ubuntu.sh on Ubuntu 24.04: {core.INSTALL_GUIDE}"
+)
+
+
 def doctor(with_smoke=False):
     core.use_runtime()
     checks = [
         runtime_selection(),
-        tool("labwc", True, "install labwc (the private compositor)"),
-        tool("grim", True, "install grim (screenshots)"),
-        tool("dbus-daemon", True, "install dbus (the session's private bus)"),
+        *(
+            tool(name, True, f"part of the desktop runtime ({purpose})")
+            for name, purpose in RUNTIME_TOOLS.items()
+        ),
         tool("Xwayland", False, "install Xwayland for X11 applications"),
         tool("wayvnc", False, "install wayvnc for `view` and `take`"),
         tool("vncviewer", False, "install TigerVNC's vncviewer for `view` and `take`"),
@@ -239,4 +251,7 @@ def doctor(with_smoke=False):
         checks.append(smoke())
     statuses = {c["status"] for c in checks}
     overall = "fail" if "fail" in statuses else "warn" if "warn" in statuses else "ok"
-    return {"status": overall, "version": printed.version(), "checks": checks}
+    result = {"status": overall, "version": printed.version()}
+    if any(c["check"] in RUNTIME_TOOLS and c["status"] == "fail" for c in checks):
+        result["hint"] = RUNTIME_HINT
+    return {**result, "checks": checks}

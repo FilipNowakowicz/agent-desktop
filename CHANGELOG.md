@@ -13,6 +13,8 @@ version may change commands, tool arguments or replies.
   `notify-send`, the `pending` reply says to answer with `agent-desktop host approve`.
 - `view` and `take` check for a display first and say where to run the command.
 - `agent-desktop --version` prints the installed version, and `doctor` reports it.
+- When the desktop runtime is missing, `doctor` gives one hint that links to its
+  installation page.
 
 ## 0.1.0 - 2026-12-21
 

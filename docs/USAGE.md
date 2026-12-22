@@ -1255,7 +1255,8 @@ uv run agent-desktop --version       # the installed version; doctor reports it 
 ```
 
 Each check reports `ok`, `warn` or `fail` with a hint; the command exits 1 on any
-failure. It warns when labwc uses a stock wlroots version with the reproduced
+failure. When labwc, grim or dbus-daemon is missing, one `hint` at the top links to
+the [runtime installation](../runtime/INSTALL.md). It warns when labwc uses a stock wlroots version with the reproduced
 X11 mapping race (0.19.3, 0.20.2) and recognises the project's repaired runtime
 by the marker `scripts/build_xwayland_runtime.sh` writes beside the library.
 It also warns when `firefox` is missing or starts the snap, which only affects

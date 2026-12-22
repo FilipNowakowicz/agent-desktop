@@ -258,9 +258,9 @@ def key(name, modifiers=(), repeat=1):
     return request("key", key=name, modifiers=list(modifiers), repeat=repeat)
 
 
-def click(x, y, button="left"):
-    """Click at desktop pixels."""
-    return request("click", x=x, y=y, button=button)
+def click(x, y, button="left", count=1):
+    """Click at desktop pixels; count=2 is a double click."""
+    return request("click", x=x, y=y, button=button, count=count)
 
 
 def scroll(dy, dx=0, x=None, y=None):

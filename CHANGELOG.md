@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Added:** `count: 2` on a click is a double click, in `desktop_click`, `click` steps
+  in `desktop_actions` and `agent-desktop click --count 2`.
 - **Security:** approval to use your own screen is now for one agent. Before, any
   other local client that asked, or that named the running session, could use it
   without a prompt. A second agent's request now has its own prompt, which says that

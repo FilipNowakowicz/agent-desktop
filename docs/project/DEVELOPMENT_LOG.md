@@ -5,6 +5,23 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — Double click
+
+Agents tried `count: 2` on a click and were refused. `count` (1 or 2) is now an argument
+of `desktop_click`, of `click` steps, of the CLI (`--count`) and of a script's `click`. A
+separate `double_click` step was the alternative; `count` needs no new name and is what
+agents tried.
+
+Each press is held 0.02 s with 0.06 s between them, so the presses are about 0.08 s
+apart; GTK and Qt allow 0.4 s by default. A double click within 0.5 s of another click
+waits first: GTK otherwise counts a third press and selects the whole line.
+
+Validation: `tests/test_double_click.py` on real applications. In zenity, one click
+leaves a list open and a double click opens the row, through the worker request, a step
+and the CLI. In Mousepad, a double click right after a click selects one word; without
+the wait it selects the line and the test fails. On the old code all three tests fail.
+Qt was not tested. Full suite and Checks matrix: see the pull request.
+
 ## 2026-12-22 — Each agent needs its own approval for the person's screen
 
 While a host session ran, `request_host` gave it to any local client that asked, and

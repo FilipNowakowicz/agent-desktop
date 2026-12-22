@@ -1710,7 +1710,7 @@ SEQUENCE_ACTIONS = (
 # Arguments each input step takes besides "action" and "expect". An unknown key
 # would otherwise be ignored, e.g. scroll {"direction": "up"} scrolling nothing.
 STEP_KEYS = {
-    "click": ("x", "y", "button"),
+    "click": ("x", "y", "button", "count"),
     "move": ("x", "y"),
     "drag": ("x", "y", "to_x", "to_y", "button"),
     "scroll": ("dx", "dy", "x", "y"),

@@ -563,6 +563,12 @@ tools for them): `{"action": "move", "x": 300, "y": 200}` (hover),
 `{"action": "drag", "x": 300, "y": 400, "to_x": 900, "to_y": 400}`,
 `{"action": "scroll", "dy": 3, "x": 640, "y": 360}` and
 `{"action": "focus", "window": "WINDOW_ID"}` (ids from `desktop_windows`).
+A double click is one step, `{"action": "click", "x": 300, "y": 200, "count": 2}`
+(`desktop_click(count=2)`, CLI `click --count 2`): its two presses are about 0.08 s
+apart; GTK and Qt allow 0.4 s. Two separate clicks may or may not join, because each
+waits for its own checks. Windows and focus are checked before the first press only. A
+double click within 0.5 s of another click waits that long first, so that it does not
+count as a third press.
 A `ui_action` step names its UI action as `name`, because `action` names the step:
 `{"action": "ui_action", "node": "n5", "name": "set_text", "text": "Ada"}`.
 Each input step is sent only while windows, focus and output match the state right

@@ -123,6 +123,7 @@ class DeliveryTests(unittest.TestCase):
         children = {atspi.REGISTRY: [("app", "/a")], ("app", "/a"): [("w", "/w")]}
         reader.children = lambda node: children.get(node, [])
         reader.get = mock.Mock(return_value="App")
+        reader.state_bits = mock.Mock(return_value={atspi.SHOWING})
         reader.describe = mock.Mock(
             return_value=({"role": "frame", "name": "W", "states": []}, True)
         )

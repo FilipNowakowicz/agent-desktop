@@ -126,7 +126,10 @@ which sessions set; Qt 6 (kdialog) works;
 X11-only and custom-drawn applications may expose little. Like other input, actions are refused while a person has control.
 
 Listings report truncation (including its limiting reason) and unreadable
-subtrees. A name-based action in `desktop_actions`, or a script's `one`,
+subtrees. A read stops after 3 s (`time limit`). Windows are read in order, so on
+a slow machine, or with an application of many elements, a dialog that opened
+last can be on screen and missing from the listing: filter by `app`, or use a
+screenshot. A name-based action in `desktop_actions`, or a script's `one`,
 `press`, `set_text` or `select`, refuses an incomplete listing even if only one
 match was returned. Narrow by `app` or `window` and read again. A script's
 `find` and `rows` remain list-compatible and expose source-read metadata in

@@ -836,7 +836,10 @@ Applications that start Firefox by absolute path bypass the shim.
 When you ask an agent to do something on your screen ("open Firefox and go to
 the settings page"), it can request a host session. A notification shows its
 reason: click it to allow, dismiss it to decline. From a terminal, use
-`agent-desktop host approve` or `agent-desktop host deny`. The agent then uses
+`agent-desktop host approve` or `agent-desktop host deny`. Without `notify-send`
+there is no notification, and the `pending` reply tells the agent to give you those
+commands. Without a Wayland desktop (a container, SSH, CI) the request is refused at
+once. After you allow it, the agent uses
 the normal tools on your real desktop until the session expires (default 15
 minutes, at most 240) or is destroyed. Every reply to the request, including
 `pending`, has `browser.dom`: whether your Firefox runs with a BiDi port, so the

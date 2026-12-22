@@ -902,8 +902,8 @@ def desktop_request_host(reason: str, minutes: float = 15) -> dict:
 
     Only for tasks the user asked to happen on their screen. They see the reason
     and approve or decline. Waits up to 50 seconds; if it returns status
-    "pending", tell the user to click the notification and call again with the
-    same reason. On approval this returns a host session to use with the other
+    "pending", tell the user to click the notification (or, if "detail" says none
+    was shown, to run the command it gives) and call again with the same reason. On approval this returns a host session to use with the other
     tools until it expires (minutes, at most 240) or you destroy it.
     Applications you launch there stay open afterwards. Your input pauses while
     the user is typing or moving the mouse. "browser" says whether

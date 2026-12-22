@@ -8,6 +8,9 @@ version may change commands, tool arguments or replies.
 - `desktop_ui` reads only the state of hidden elements, so large applications such
   as LibreOffice are listed about three times faster and their dialogs no longer
   fall past the time limit on a slow machine (#258).
+- `desktop_request_host` and `agent-desktop host request` refuse at once when there is
+  no Wayland desktop, instead of waiting for an answer nobody can give. Without
+  `notify-send`, the `pending` reply says to answer with `agent-desktop host approve`.
 
 ## 0.1.0 - 2026-12-21
 

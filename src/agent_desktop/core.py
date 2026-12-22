@@ -591,12 +591,7 @@ def create(
     parent = None
     host_runtime = host_runtime_dir()
     if mode in ("visible", "host"):
-        display = os.environ.get("WAYLAND_DISPLAY")
-        if not display:
-            raise DesktopError(f"{mode.title()} mode requires a Wayland desktop")
-        parent = str((Path(host_runtime) / display).resolve())
-        if not Path(parent).is_socket():
-            raise DesktopError("Parent Wayland socket does not exist")
+        parent = parent_wayland(mode, host_runtime)
     if mode == "host" and active_host_session():
         raise DesktopError(
             f"A host session is already running: {active_host_session()}"
@@ -813,6 +808,17 @@ def logs(session):
     return result
 
 
+def parent_wayland(mode, host_runtime):
+    """The Wayland socket of the desktop a visible or host session needs."""
+    display = os.environ.get("WAYLAND_DISPLAY")
+    if not display:
+        raise DesktopError(f"{mode.title()} mode requires a Wayland desktop")
+    parent = str((Path(host_runtime) / display).resolve())
+    if not Path(parent).is_socket():
+        raise DesktopError("Parent Wayland socket does not exist")
+    return parent
+
+
 HOST_REQUEST = "host-request.json"
 HOST_REQUEST_SECONDS = 120
 
@@ -912,7 +918,8 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
     (`agent-desktop host approve` / `deny` answers from a terminal). Waits up to
     `wait` seconds and returns {"status": "pending"} if there is no answer yet;
     call again with the same reason to keep waiting. The request lapses after
-    two minutes. Returns the host session on approval.
+    two minutes. Returns the host session on approval. Refuses at once when this
+    process has no Wayland desktop, since an approved session could not start.
 
     With `client_approved`, the MCP client has already asked the person to allow
     this call (see `client_approves_host`), so the session starts at once with no
@@ -937,6 +944,18 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             "approved": "by the client",
             "browser": person_browser(),
         }
+    try:
+        parent_wayland("host", host_runtime_dir())
+    except DesktopError as error:
+        raise DesktopError(
+            f"{error}. This process has no graphical desktop to show the request "
+            "or to share (a container, SSH or CI?), so nobody was asked. Use a "
+            "private session instead."
+        ) from error
+    notifies = (
+        shutil.which("notify-send") is not None
+        and os.environ.get("AGENT_DESKTOP_HOST_NOTIFY") != "0"
+    )
     base = state_root()
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = base / HOST_REQUEST
@@ -956,10 +975,7 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             "expires": time.time() + HOST_REQUEST_SECONDS,
         }
         path.write_text(json.dumps(pending))
-        if (
-            shutil.which("notify-send")
-            and os.environ.get("AGENT_DESKTOP_HOST_NOTIFY") != "0"
-        ):
+        if notifies:
             # A separate process owns the notification, so this call can return.
             subprocess.Popen(
                 [sys.executable, "-m", "agent_desktop.hostprompt", str(path)],
@@ -982,10 +998,22 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             break
         time.sleep(0.2)
     if not answer:
+        detail = (
+            "No answer yet; call desktop_request_host again with the same reason "
+            "to keep waiting."
+        )
+        if not notifies:
+            from . import printed
+
+            detail += (
+                " No notification was shown (notify-send is missing or turned "
+                "off): tell the person to answer in a terminal with "
+                f"`{printed.command('host', 'approve')}` or "
+                f"`{printed.command('host', 'deny')}`."
+            )
         return {
             "status": "pending",
-            "detail": "No answer yet; call desktop_request_host again with the same "
-            "reason to keep waiting.",
+            "detail": detail,
             "browser": person_browser(),
         }
     path.unlink(missing_ok=True)

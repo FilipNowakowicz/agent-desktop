@@ -43,7 +43,7 @@ a new shell so that `~/.local/bin` is on your PATH.
 **1. The package.** uv downloads a suitable Python (3.12 or newer) if you have none:
 
 ```sh
-uv tool install git+https://github.com/FilipNowakowicz/agent-desktop@v0.1.0
+uv tool install git+https://github.com/FilipNowakowicz/agent-desktop@v0.1.1
 ```
 
 This puts `agent-desktop` and `agent-desktop-mcp` on your PATH.
@@ -55,18 +55,17 @@ This puts `agent-desktop` and `agent-desktop-mcp` on your PATH.
   server use it automatically:
 
   ```sh
-  nix build "github:FilipNowakowicz/agent-desktop/v0.1.0?dir=runtime/nix" \
+  nix build "github:FilipNowakowicz/agent-desktop/v0.1.1?dir=runtime/nix" \
     --out-link ~/.local/share/agent-desktop/runtime
   ```
 
   If Nix says that `nix-command` or `flakes` is disabled, add
   `--extra-experimental-features 'nix-command flakes'` after `nix`.
 
-- **Ubuntu 24.04** (the script installs packages with `sudo`; a container running as
-  root needs the `sudo` package too):
+- **Ubuntu 24.04** (the script installs packages, with `sudo` unless you are root):
 
   ```sh
-  curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.1.0/runtime/install-ubuntu.sh
+  curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.1.1/runtime/install-ubuntu.sh
   sh install-ubuntu.sh
   ```
 

@@ -877,7 +877,10 @@ agent-desktop host stop                 # end it now (bind this to a key if you 
   for about 3 seconds after your last activity ("UserActive", nothing sent).
   Activity is noticed after a 0.3 s pause in the agent's input, so a fast burst of
   agent steps can finish before it stops. Long typing pauses about every 200
-  characters to look for it, and also stops when another window takes the focus. Input that carries the observation
+  characters to look for it, and also stops when another window takes the focus.
+  The look during typing needs ext-idle-notify version 2; labwc 0.7 (Ubuntu 24.04)
+  has version 1, and there your activity is noticed only between requests. Input
+  that carries the observation
   token of a screenshot taken before your activity is refused too; the agent
   must look again. The new screenshot's token can be the same string when the
   windows did not change; it is still the one to use.

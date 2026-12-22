@@ -15,7 +15,17 @@ required="labwc grim dbus-daemon xwayland"
 # Optional: viewer and human takeover, clipboard, semantic UI, a terminal.
 optional="wayvnc tigervnc-viewer wl-clipboard at-spi2-core foot"
 
-sudo apt-get update
+# Root (a container) needs no sudo, and often has none.
+if [ "$(id -u)" = 0 ]; then
+    sudo=
+elif command -v sudo >/dev/null; then
+    sudo=sudo
+else
+    echo "Installing packages needs root: install sudo, or run this script as root." >&2
+    exit 1
+fi
+
+$sudo apt-get update
 # shellcheck disable=SC2086
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $required $optional
+$sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $required $optional
 dpkg-query -W $required $optional

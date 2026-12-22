@@ -265,6 +265,7 @@ class MixedUpload(Task):
             seed, context.trial["suffix"], failure=context.trial["failure"]
         )
         context.closers = [*getattr(context, "closers", []), context.portal.close]
+        context.effects = lambda: len(context.portal.stored())
         # LibreOffice first, the browser last: the browser holds the answer.
         return [
             office_command(context, "writer", first_run_done=True),

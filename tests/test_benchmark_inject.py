@@ -66,7 +66,11 @@ class InjectorTests(unittest.TestCase):
 
     def injector(self, target, calls, **options):
         return inject.Injector(
-            target, calls, self.log, lambda: owned_processes(self.token), **options
+            target,
+            calls,
+            call_log=self.log,
+            owned=lambda: owned_processes(self.token),
+            **options,
         ).start()
 
     def wait(self, process, timeout=5):
@@ -79,7 +83,10 @@ class InjectorTests(unittest.TestCase):
     def test_parse(self):
         self.assertEqual(inject.parse("office@2"), ("office", 2))
         self.assertEqual(inject.parse("worker@0"), ("worker", 0))
-        for bad in ("office", "office@", "office@x", "shell@1", "@2"):
+        self.assertEqual(inject.parse("browser@e2"), ("browser", 2, "effects"))
+        for text in ("office@2", "browser@e2"):
+            self.assertEqual(inject.label(inject.parse(text)), text)
+        for bad in ("office", "office@", "office@x", "office@e", "shell@1", "@2"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 inject.parse(bad)
 
@@ -105,6 +112,27 @@ class InjectorTests(unittest.TestCase):
         self.assertEqual(
             sorted(k["comm"] for k in record["killed"]), ["oosplash", "soffice.bin"]
         )
+
+    def test_effect_trigger_counts_effects_not_calls(self):
+        browser = self.spawn("firefox")
+        saves = []
+        injector = self.injector(
+            "browser", 2, trigger="effects", effects=lambda: len(saves)
+        )
+        for _ in range(3):
+            self.call(time.time())
+        saves.append(1)
+        time.sleep(0.3)
+        self.assertIsNone(browser.poll(), "killed after one effect")
+        saves.append(2)
+        self.assertTrue(injector.fired.wait(5))
+        record = injector.stop()
+        self.assertEqual(self.wait(browser), -9)
+        self.assertEqual((record["effects_at_fire"], record["calls_at_fire"]), (2, 3))
+
+    def test_effect_trigger_needs_a_task_that_counts(self):
+        with self.assertRaises(ValueError):
+            self.injector("browser", 1, trigger="effects")
 
     def test_browser_and_its_children(self):
         main = self.spawn("firefox")

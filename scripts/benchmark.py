@@ -561,9 +561,10 @@ def run_task(
         if injection:
             injector = inject.Injector(
                 *injection,
-                call_log_for(root),
-                lambda: owned_processes(info["token"]),
+                call_log=call_log_for(root),
+                owned=lambda: owned_processes(info["token"]),
                 worker_pid=info.get("worker_pid"),
+                effects=getattr(context, "effects", None),
             ).start()
             if dry_run:
                 injector.fired.wait(10)  # No agent, so only N=0 fires.
@@ -733,7 +734,8 @@ def main():
         type=inject.parse,
         metavar="TARGET@N",
         help="SIGKILL TARGET (office, browser, helper, worker) in the session "
-        "after the agent's N-th completed tool call",
+        "after the agent's N-th completed tool call, or with TARGET@eN once the "
+        "task's service has received N effects",
     )
     parser.add_argument(
         "--allow-launch",
@@ -849,7 +851,7 @@ def main():
         "firefox": args.firefox,
         "bridge": args.bridge,
         "atlas": bool(args.atlas),
-        "inject": "@".join(map(str, args.inject)) if args.inject else None,
+        "inject": inject.label(args.inject) if args.inject else None,
         "allow_launch": args.allow_launch,
         "accessibility": bool(find_registryd()),
         "tasks": len(ran),

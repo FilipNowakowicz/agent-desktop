@@ -233,6 +233,7 @@ class DatasetEdit(Task):
         context.inventory = Inventory(seed, expire_after=expire, expire_ms=600)
         context.closers = [*getattr(context, "closers", []), context.inventory.close]
         context.trial = {"seed": seed, "start_page": start, "expire_after": expire}
+        context.effects = lambda: len(context.inventory.saves)
         prompt = (
             "The browser shows an inventory list that spans several pages. The "
             f"supplier {GONE} has closed. For every product whose supplier is "

@@ -171,6 +171,34 @@ def session_path(session):
     return root
 
 
+def private_state(path=None):
+    """Create the state directory, and the folders down to `path` inside it, each
+    0700: mkdir(parents=True) would give the upper ones the umask's mode. Folders
+    left open by earlier versions are closed, except a directory the person chose
+    with AGENT_DESKTOP_STATE_DIR."""
+    root = state_root()
+    root.parent.mkdir(parents=True, exist_ok=True)
+    folders = [root]
+    if path is not None:
+        inner = path.relative_to(root)
+        folders += [root / parent for parent in reversed(inner.parents[:-1])]
+        folders.append(path)
+    for folder in folders:
+        try:
+            folder.mkdir(mode=0o700)
+        except FileExistsError:
+            chosen = folder == root and os.environ.get("AGENT_DESKTOP_STATE_DIR")
+            found = folder.lstat()
+            if (
+                not chosen
+                and stat.S_ISDIR(found.st_mode)
+                and found.st_uid == os.getuid()
+                and found.st_mode & 0o077
+            ):
+                folder.chmod(0o700)
+    return root
+
+
 PROFILE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 
 
@@ -226,7 +254,7 @@ def profile_lock(path):
     It is never deleted: unlinking a lock others may hold would let two
     processes believe they own the profile.
     """
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_state(path.parent)
     return path.parent / f".{path.name}.lock"
 
 
@@ -511,7 +539,7 @@ def attach_profile(session, profile, controller=None):
     path = profile_path(profile)
     home = path / "home"
     created = not home.exists()
-    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    private_state(home)
     if path.is_symlink() or home.is_symlink():
         raise DesktopError("Unsafe profile directory")
     if profile_in_use(path):
@@ -561,7 +589,7 @@ def create(
     home = None
     if profile is not None:
         home = profile_path(profile) / "home"
-        home.mkdir(parents=True, exist_ok=True, mode=0o700)
+        private_state(home)
         if home.parent.is_symlink() or home.is_symlink():
             raise DesktopError("Unsafe profile directory")
         if profile_in_use(home.parent):
@@ -597,8 +625,7 @@ def create(
             f"A host session is already running: {active_host_session()}"
         )
     session = uuid.uuid4().hex[:12]
-    base = state_root()
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    base = private_state()
     root = base / session
     root.mkdir(mode=0o700)
     runtime_base = Path(host_runtime) / "agent-desktop"
@@ -956,8 +983,7 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
         shutil.which("notify-send") is not None
         and os.environ.get("AGENT_DESKTOP_HOST_NOTIFY") != "0"
     )
-    base = state_root()
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
+    base = private_state()
     path = base / HOST_REQUEST
     try:
         pending = json.loads(path.read_text())

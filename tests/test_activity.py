@@ -168,7 +168,7 @@ class HeldScreenshotTests(unittest.TestCase):
         order = []
         actions = [{"action": "key_down", "key": "logo"}]
 
-        def run(*_arguments, release_held):
+        def run(*_arguments, release_held, look):
             order.append(("run", release_held))
             return {"completed": 1}
 

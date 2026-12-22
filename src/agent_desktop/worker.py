@@ -3870,7 +3870,11 @@ class Worker:
                     f"No screenshot: {off_screen}. Tell the person, or wait until "
                     "this desktop is showing."
                 )
-            self.screenshot_at = time.monotonic()
+            # Taken between the steps of a sequence, whose caller has not seen it
+            # yet: it must not vouch for the input that follows.
+            unseen = request.get("unseen") is True
+            if not unseen:
+                self.screenshot_at = time.monotonic()
             settled = None
             if request.get("settle_ms") is not None:
                 quiet = request["settle_ms"]
@@ -3904,7 +3908,9 @@ class Worker:
                     "may not show the person's windows"
                 )
             # Another client's screenshot must not vouch for the controller.
-            if not self.active_lease() or self.lease["holder"] == controller:
+            if not unseen and (
+                not self.active_lease() or self.lease["holder"] == controller
+            ):
                 self.needs_screenshot = False
             return capture
         if operation == "ui":

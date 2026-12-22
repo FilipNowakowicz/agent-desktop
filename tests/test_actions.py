@@ -163,6 +163,69 @@ class ActionTests(unittest.TestCase):
         wait_for((second / "typed.txt").exists)
         self.assertEqual((second / "typed.txt").read_text(), "after wait")
 
+    def test_screenshot_steps_show_the_screen_on_the_way(self):
+        first = self.fixture("first")
+        half = core.request(self.session, "screenshot", scale=0.5)
+        steps = [
+            {"action": "type", "text": "one"},
+            {"action": "screenshot"},
+            {"action": "type", "text": " two"},
+            {"action": "screenshot", "region": [0, 0, 100, 80]},
+            {"action": "key", "key": "Return"},
+            {"action": "screenshot"},
+        ]
+        result = core.run_actions(
+            self.session, steps, half["observation"], look={"scale": 0.5}
+        )
+        self.assertIsNone(result["stopped"], result)
+        pictures = result["screenshots"]
+        self.assertEqual([p["step"] for p in pictures], [1, 3, 5])
+        self.assertEqual(
+            [(p["width"], p["height"]) for p in pictures],
+            [
+                (half["width"], half["height"]),
+                (100, 80),
+                (half["width"], half["height"]),
+            ],
+        )
+        images = [Path(p["path"]).read_bytes() for p in pictures]
+        self.assertEqual(len(set(images)), 3)
+        self.assertTrue(all(p["settled"] in ("quiet", "changing") for p in pictures))
+        wait_for((first / "typed.txt").exists)
+        self.assertEqual((first / "typed.txt").read_text(), "one two")
+        # Only the last screen can be acted from, and only when nothing follows it.
+        self.assertEqual(["observation" in p for p in pictures], [False, False, True])
+        core.request(
+            self.session, "move", x=5, y=5, observation=pictures[-1]["observation"]
+        )
+        followed = core.run_actions(
+            self.session, [{"action": "screenshot"}], release_held=False
+        )
+        self.assertNotIn("observation", followed["screenshots"][0])
+
+    def test_screenshots_survive_a_later_failure_and_accept_no_surprise(self):
+        first = self.fixture("first")
+        stale = core.request(self.session, "screenshot")["observation"]
+        self.fixture("second")
+        # The new window is a surprise to the typing, although a picture shows it.
+        result = core.run_actions(
+            self.session,
+            [{"action": "screenshot"}, {"action": "type", "text": "never\n"}],
+            stale,
+        )
+        self.assertEqual(result["completed"], 1)
+        self.assertIn("StaleObservation", result["stopped"]["reason"])
+        self.assertEqual([p["step"] for p in result["screenshots"]], [0])
+        self.assertTrue(Path(result["screenshots"][0]["path"]).is_file())
+        self.assertNotIn("observation", result["screenshots"][0])
+        self.assertFalse((first / "typed.txt").exists())
+        refused = core.run_actions(
+            self.session, [{"action": "screenshot", "region": [0, 0, 99999, 10]}]
+        )
+        self.assertEqual(refused["completed"], 0)
+        self.assertNotIn("uncertain", refused["stopped"])
+        self.assertNotIn("screenshots", refused)
+
     def test_surprises_stop_before_input(self):
         first = self.fixture("first")
         stale = core.request(self.session, "screenshot")["observation"]

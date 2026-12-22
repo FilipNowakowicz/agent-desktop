@@ -154,6 +154,37 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(
                         [block.type for block in key.content], ["text", "image"]
                     )
+                    # Screens on the way come in step order, before the final one.
+                    steps = await client.call_tool(
+                        "desktop_actions",
+                        {
+                            "session": session_id,
+                            "actions": [
+                                {"action": "screenshot"},
+                                {"action": "move", "x": 5, "y": 5},
+                                {"action": "screenshot", "scale": 0.5},
+                                {"action": "focus", "window": "w999"},
+                            ],
+                            "screenshot": True,
+                        },
+                    )
+                    self.assertFalse(steps.isError)
+                    self.assertEqual(
+                        [block.type for block in steps.content],
+                        ["text", "image", "image", "image"],
+                    )
+                    ran = json.loads(steps.content[0].text)
+                    self.assertEqual(ran["stopped"]["step"], 3)
+                    shown = [*ran["screenshots"], ran["screenshot"]]
+                    self.assertEqual([s.get("image") for s in shown], [1, 2, None])
+                    self.assertEqual(
+                        ["observation" in s for s in shown], [False, False, True]
+                    )
+                    for entry, block in zip(shown, steps.content[1:], strict=True):
+                        self.assertEqual(
+                            base64.b64decode(block.data),
+                            Path(entry["path"]).read_bytes(),
+                        )
                     # The server acts as one controller and holds the lease.
                     status = await client.call_tool(
                         "desktop_status", {"session": session_id}

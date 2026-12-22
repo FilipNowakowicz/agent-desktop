@@ -708,12 +708,12 @@ def trace_arguments(request):
         kept["text_chars"] = len(request["text"])
     key = request.get("key")
     if isinstance(key, str):
-        chord = "+" in key[1:]
-        # A shortcut (with ctrl, alt or logo) spells nothing; plain keys might.
-        shortcut = chord or bool(
-            {"ctrl", "alt", "logo"} & set(kept.get("modifiers") or [])
-        )
-        kept["key"] = key if len(key) > 1 or shortcut else "<character>"
+        *named, last = key.split("+") if "+" in key[1:] else (key,)
+        names = [*named, *(kept.get("modifiers") or [])]
+        # A shortcut (with ctrl, alt or logo) spells nothing; a plain or
+        # shifted key might.
+        shortcut = any(str(name).lower() != "shift" for name in names)
+        kept["key"] = key if len(last) > 1 or shortcut else "<character>"
     argv = request.get("argv")
     if isinstance(argv, list) and argv:
         kept["program"] = Path(str(argv[0])).name
@@ -4500,6 +4500,12 @@ class Worker:
                     trace["outcome"]["stopped"] = stop_reason(result["stopped"])
         else:
             trace["error"] = reply["error"][:300]
+            if trace["operation"] == "browser":
+                # A browser error can quote the page: the matches' text and the
+                # values of their fields. Keep its type and category.
+                kind = trace["error"].partition(":")[0]
+                category = stop_reason({"reason": reply["error"]})
+                trace["error"] = f"{kind}: {category}"
         path = self.root / "trace.jsonl"
         try:
             with path.open("a") as stream:

@@ -5,6 +5,17 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — Host typing tests on labwc 0.7
+
+The Checks run on the merged fixes (#274-#279) passed on Nix, Arch and Fedora and
+failed on Ubuntu 24.04: two tests expected long typing to notice the person. labwc 0.7
+has ext-idle-notify version 1, where that look is skipped by design. Those tests are now
+skipped there, the new-window test is separate and runs everywhere, and USAGE.md names
+the limit.
+
+Validation: `tests/test_host.py` on labwc 0.20.2 and on labwc 0.7.2, where the two
+tests skip. Before, both failed on Ubuntu.
+
 ## 2026-12-22 — A failed window wait names the applications that have exited
 
 In the v0.1.1 evaluation, three agents waited for Writer's window after Writer had been

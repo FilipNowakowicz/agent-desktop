@@ -18,6 +18,7 @@ from unittest import mock
 from test_runtime import wait_for
 
 from agent_desktop import core
+from agent_desktop.wayland import InputActivity
 from agent_desktop.worker import Worker, owned_processes
 
 
@@ -332,6 +333,15 @@ class HostTests(unittest.TestCase):
             core.request(self.person, "move", x=230, y=230)
             time.sleep(0.05)
 
+    def needs_idle_notify_2(self):
+        """Older compositors (labwc 0.7 on Ubuntu 24.04) cannot tell a person's
+        input from an idle inhibitor, so typing does not look for the person."""
+        info = core.manifest(self.person)
+        activity = InputActivity(Path(info["runtime"]) / info["wayland_display"])
+        self.addCleanup(activity.close)
+        if not activity.ignores_inhibitors:
+            self.skipTest("the compositor has only ext-idle-notify version 1")
+
     def test_stop_and_expiry_end_long_typing(self):
         self.person_terminal()
         host = self.approved()
@@ -348,7 +358,8 @@ class HostTests(unittest.TestCase):
         self.assertLess(time.time() - core.manifest(host)["expires_at"], 5)
         wait_for(lambda: core.manifest(host)["status"] == "stopped")
 
-    def test_long_typing_stops_for_the_person_and_for_a_new_window(self):
+    def test_long_typing_stops_for_the_person(self):
+        self.needs_idle_notify_2()
         self.person_terminal()
         host = self.approved()
         time.sleep(1)
@@ -358,7 +369,11 @@ class HostTests(unittest.TestCase):
         self.assertRegex(
             finished().get("error", ""), "Typing stopped after .*person is using"
         )
-        time.sleep(4.5)
+
+    def test_long_typing_stops_for_a_new_window(self):
+        self.person_terminal()
+        host = self.approved()
+        time.sleep(1)
         finished = self.typing(host, "a" * 3000)
         time.sleep(0.5)
         core.request(self.person, "launch", argv=["foot", "--config=/dev/null", "cat"])
@@ -367,6 +382,7 @@ class HostTests(unittest.TestCase):
     def test_typing_many_lines_stops_for_the_person(self):
         """Lines are sent separately, so the count of sent characters can step
         over every multiple of 200."""
+        self.needs_idle_notify_2()
         core.request(self.person, "launch", argv=["foot", "--config=/dev/null", "cat"])
         wait_for(lambda: core.request(self.person, "windows")["windows"])
         host = self.approved()

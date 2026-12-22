@@ -5,6 +5,17 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A browser action says that Firefox ended
+
+One Checks run (Ubuntu, #288) failed with "No bridged Firefox" right after a successful
+`start`. An agent reading that would think it had forgotten `start`. The error now says
+that Firefox ended, with its exit code and how long ago, and to `start` again. The wording
+without an earlier Firefox is unchanged, and so is a Firefox that the session quit itself.
+Why Firefox ended in that run is still unknown: CI keeps no log of it.
+
+Validation: `tests/test_lifecycle.py` ends a real Firefox and reads the error; it fails on
+the old code. Full suite: see the pull request.
+
 ## 2026-12-22 — The window list names applications that have ended
 
 After #281 a failed window wait names exited applications, but an agent that listed the

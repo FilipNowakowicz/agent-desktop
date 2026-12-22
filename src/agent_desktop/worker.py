@@ -1744,6 +1744,26 @@ class Worker:
                     return True
         return False
 
+    def no_firefox(self):
+        """Why no Firefox can be driven: none was started, or the last one ended."""
+        self.note_exits()
+        ended = [
+            (self.exits[app], process.returncode)
+            for app, process in self.apps.items()
+            if app in self.exits
+            and process.pid not in self.quit_apps
+            and (log := self.root / f"app-{app}.log").exists()
+            and BIDI_LISTENING.search(log.read_text(errors="replace"))
+        ]
+        if not ended:
+            return 'No bridged Firefox; use action "start" first'
+        when, code = max(ended)
+        return (
+            f"No bridged Firefox: it ended with exit code {code}, "
+            f'{round(time.monotonic() - when)} s ago; use action "start" again '
+            "(its tabs are closed)"
+        )
+
     def browser_request(self, request):
         """Read and act on pages of a private Firefox through WebDriver BiDi."""
         from websockets.exceptions import ConnectionClosed
@@ -1814,7 +1834,7 @@ class Worker:
             if not self.attach_browser():
                 if host and action == "open" and request.get("new_tab"):
                     return self.open_in_person_firefox(request.get("url"))
-                raise ValueError('No bridged Firefox; use action "start" first')
+                raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
             if action == "tabs":
@@ -2130,7 +2150,7 @@ class Worker:
                     "person's own cookies are never exported"
                 )
             if not self.attach_browser():
-                raise ValueError('No bridged Firefox; use action "start" first')
+                raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
             value, cookie_count = netscape_cookies(bridge, request.get("site"))
@@ -2150,7 +2170,7 @@ class Worker:
                     "send needs a selector or a text (or source clipboard)"
                 )
             if not self.attach_browser():
-                raise ValueError('No bridged Firefox; use action "start" first')
+                raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
             context = bridge.target(request.get("tab"), request.get("context"))

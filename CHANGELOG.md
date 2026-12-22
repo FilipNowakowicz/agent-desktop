@@ -28,6 +28,8 @@ start` and `host approve`.
   session. `host status` shows the waiting request.
 - A host session in the middle of a long request still counts as the running one.
   Before, a second could start beside it.
+- An approval given at the moment the request was being written is no longer lost, and
+  another client's request can no longer take its place at that moment.
 - With `AGENT_DESKTOP_HOST_APPROVAL=client`, a request made while another client's
   session runs also shows the normal prompt.
 

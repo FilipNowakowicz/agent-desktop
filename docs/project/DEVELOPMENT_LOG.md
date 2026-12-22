@@ -101,6 +101,18 @@ On the workstation the Chromium `.odt` test passed with the portal and with it h
 also on unchanged `main`, before it reaches the upload: LibreOffice's "Use Word 2007
 Format" button is on screen but not found in the accessibility tree. Not fixed here.
 
+## 2026-12-22 — Every level of the state directory is private
+
+`mkdir(parents=True, mode=0o700)` applies the mode only to the last folder. When the
+first use was a profile (`create --profile`, `import-cookies`), the state directory,
+`profiles` and the profile's own folder got the umask's mode, usually 0755. Session
+directories, profile homes and notes were still private, but where the home
+directory is open, other users could list profile and session names and read
+`host-request.json`. Each level is now created 0700, and folders of the default state
+directory left open are closed on the next use.
+
+Validation: `PrivateStateTests` in `tests/test_profiles.py` fails before and passes after.
+
 ## 2026-12-22 — A first-time user follows the v0.1.0 README
 
 Followed the README literally in clean Ubuntu 24.04 containers (rootless podman on the

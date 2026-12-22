@@ -424,6 +424,14 @@ def request_budget(operation, arguments):
     return 30
 
 
+def leave_marker(info, name):
+    """Leave a note in a session's runtime directory for its busy worker."""
+    try:
+        (Path(info["runtime"]) / name).touch(mode=0o600)
+    except (KeyError, OSError):
+        pass
+
+
 def request(session, operation, controller=None, **arguments):
     """Send one operation to a session's supervisor and return its result.
 
@@ -441,12 +449,11 @@ def request(session, operation, controller=None, **arguments):
     """
     info = manifest(session)
     endpoint = info["control_socket"]
-    if operation == "take" and info.get("runtime"):
-        # A worker busy with a long wait sees this and gives way at once.
-        try:
-            (Path(info["runtime"]) / "take-requested").touch(mode=0o600)
-        except OSError:
-            pass
+    # A worker busy with a long request sees these and gives way at once.
+    if operation == "take":
+        leave_marker(info, "take-requested")
+    elif operation == "destroy" and info.get("mode") == "host":
+        leave_marker(info, "stop-requested")
     budget = request_budget(operation, arguments)
     message = {
         "operation": operation,
@@ -1047,6 +1054,14 @@ def answer_host(approve, minutes=None):
 def stop_host():
     """End the host session (and decline any pending request)."""
     answer_host(False)
+    # First, without asking the worker: it may be in the middle of long typing.
+    for path in state_root().glob("*/session.json"):
+        try:
+            info = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if info.get("mode") == "host" and info.get("status") in ("starting", "ready"):
+            leave_marker(info, "stop-requested")
     running = active_host_session()
     if not running:
         return {"stopped": None}

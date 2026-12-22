@@ -208,19 +208,19 @@ class Driver:
             timeout=20,
         )
 
+    def dialog(self):
+        return next(
+            (
+                w
+                for w in core.request(self.session, "windows")["windows"]
+                if w["title"].startswith(self.DIALOG)
+            ),
+            None,
+        )
+
     def choose_in_dialog(self, path):
         # The browser's own file chooser: type the path into its location field.
-        dialog = wait_for(
-            lambda: next(
-                (
-                    w
-                    for w in core.request(self.session, "windows")["windows"]
-                    if w["title"].startswith(self.DIALOG)
-                ),
-                None,
-            ),
-            timeout=20,
-        )
+        dialog = wait_for(self.dialog, timeout=20)
         core.request(self.session, "focus", window=dialog["id"])
         core.request(self.session, "key", key="ctrl+l")
         time.sleep(0.3)
@@ -270,6 +270,21 @@ class ChromiumDriver(Driver):
     and operated through its accessibility tree (desktop_ui)."""
 
     DIALOG = "Open File"
+    OPEN = (1200, 22)  # the accept button, right end of the header bar at 1280x720
+
+    def choose_in_dialog(self, path):
+        super().choose_in_dialog(path)
+        # With a desktop portal, Chromium shows the portal's dialog and Return
+        # accepts the path. Without one it shows its own GTK dialog, which usually
+        # has no default widget: Return then does nothing and Open must be clicked
+        # (#256).
+        deadline = time.monotonic() + 3
+        while self.dialog():
+            if time.monotonic() > deadline:
+                x, y = self.OPEN
+                core.request(self.session, "click", x=x, y=y)
+                return
+            time.sleep(0.1)
 
     def nodes(self):
         return core.request(self.session, "ui", max_nodes=2000)["nodes"]

@@ -5,6 +5,33 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — Chromium's own file dialog ignores Return (#256)
+
+`ChromiumMixedWorkflowTests` failed on the build worker and not on the workstation
+because the two showed different dialogs. The workstation's session starts
+`xdg-desktop-portal` and its GTK backend; the worker has no portal, so Chromium
+shows its own GTK dialog. Changing one variable at a time:
+
+- Portal: adding both packages to `XDG_DATA_DIRS` on the worker made Return work;
+  hiding them on the workstation made it fail there too.
+- No effect: the `accept` filter, `shared-mime-info` (`XDG_DATA_DIRS` does reach the
+  application), GTK 3 or 4, and holding Return for 100 or 400 ms.
+- A logger preloaded into Chromium's GTK 3 dialog: Return arrives and activates the
+  path field, but the window has no default widget, so no response follows (8 of 8).
+  A click on Open sends the response. A plain GTK 3 dialog on the worker has Open as
+  its default and accepts Return.
+- Without the logger, 2 of 14 Return or newline submissions repeated on the worker
+  were accepted. Why the default is sometimes there is not known.
+
+The Chromium test driver now clicks Open if the dialog is still there 3 s after
+Return. USAGE.md and COMPATIBILITY.md describe it for agents. No product change.
+
+Validation: all four `test_mixed_workflow` browser tests OK on the worker, twice.
+On the workstation the Chromium `.odt` test passed with the portal and with it hidden
+(`XDG_DATA_DIRS=/nonexistent`). The Chromium `.docx` test fails on the workstation,
+also on unchanged `main`, before it reaches the upload: LibreOffice's "Use Word 2007
+Format" button is on screen but not found in the accessibility tree. Not fixed here.
+
 ## 2026-12-21 — First tagged release, 0.1.0 (#252)
 
 - `uv tool install git+…@v0.1.0` and the runtime flake by tag replace the checkout in

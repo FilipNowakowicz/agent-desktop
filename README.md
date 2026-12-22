@@ -192,6 +192,7 @@ It is not a security boundary: applications run as your user (see above).
 | [Compatibility](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/COMPATIBILITY.md) | Tested environments, application coverage and known failures |
 | [Validation](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/VALIDATION.md) | Checks, lifecycle experiments and application smoke tests |
 | [Benchmarks](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/BENCHMARK.md) | Task definitions, recorded results and comparison limits |
+| [Evaluation](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/EVALUATION.md) | How often an agent completed three workflows on v0.1.1, also when the application was killed |
 | [Use cases](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/USE_CASES.md) | How agents actually use Agent Desktop, from dated field reports: shell testing, background web work with the person's logins, their own accounts, research reading, file collection, native apps, the real screen |
 | [Contributing](https://github.com/FilipNowakowicz/agent-desktop/blob/main/CONTRIBUTING.md) / [security](https://github.com/FilipNowakowicz/agent-desktop/blob/main/SECURITY.md) | Development workflow, testing boundaries and reporting vulnerabilities |
 | [Start here](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/project/START_HERE.md) | Contributor orientation and continuation workflow |

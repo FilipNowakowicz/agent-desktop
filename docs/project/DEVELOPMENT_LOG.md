@@ -5,6 +5,20 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-22 — v0.1.1 evaluation: 42 of 83 planned runs, 41 passed
+
+[EVALUATION.md](../EVALUATION.md) reports the runs of the protocol from #272. The driver
+stopped at its committed limit of 93% weekly usage. No kill 15/15, early kill 15/15, late
+kill 9/9, Chromium 2/2, worker kill 0/1 (honest failure, as expected). No false success and
+no leftover process.
+
+Product weaknesses seen in passing runs: `desktop_wait` does not say that the awaited
+application has exited, and `desktop_ui` often reaches its 3 s limit while LibreOffice is
+busy (10 of 31 calls), also with the fix for #258 in place.
+
+Remaining: 41 planned fresh-seed runs. Resuming after the stop would be a deviation from the
+protocol and must be reported as one.
+
 ## 2026-12-22 — Gaps from the first-time-user test (#262, #263, #264, #265)
 
 - A host request is refused at once when this process has no Wayland socket. The check is

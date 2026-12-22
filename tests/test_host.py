@@ -4,8 +4,10 @@ A private headless session stands in for the person's desktop, so these tests
 never touch the real screen; notifications are disabled.
 """
 
+import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -20,6 +22,9 @@ from test_runtime import wait_for
 from agent_desktop import core
 from agent_desktop.wayland import InputActivity
 from agent_desktop.worker import Worker, owned_processes
+
+# The command line in a process of its own, as another client would run it.
+CLI = "from agent_desktop.cli import main; raise SystemExit(main())"
 
 
 @unittest.skipUnless(
@@ -155,6 +160,71 @@ class HostTests(unittest.TestCase):
         # The person's window and desktop are untouched.
         self.assertEqual(len(core.request(self.person, "windows")["windows"]), 1)
         self.assertEqual(core.request(self.person, "status")["status"], "ready")
+
+    def test_only_the_approved_client_can_use_the_session(self):
+        host = self.approved()
+        key = core.HOST_KEYS[host]
+        self.assertNotIn(key, (core.session_path(host) / "session.json").read_text())
+        holder = core.request(host, "lease", "agent-1")["lease"]["holder"]
+        command = [sys.executable, "-c", CLI]
+
+        def other(*arguments, **environment):
+            return subprocess.run(
+                [*command, *arguments],
+                env={**os.environ, **environment},
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+
+        # Another process finds the session, and claims the first one's name.
+        self.assertIn(host, other("list").stdout)
+        for arguments in (
+            ("screenshot", host),
+            ("windows", host),
+            ("move", host, "1", "1"),
+        ):
+            with self.subTest(arguments=arguments):
+                refused = other("--controller", holder, *arguments)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn("HostNotApproved", refused.stdout + refused.stderr)
+        self.assertFalse(list(core.session_path(host).glob("screenshots/*")))
+        wrong = other("windows", host, AGENT_DESKTOP_HOST_KEY="guess")
+        self.assertIn("HostNotApproved", wrong.stdout + wrong.stderr)
+        # The key given at approval is what counts.
+        allowed = other("windows", host, AGENT_DESKTOP_HOST_KEY=key)
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        # The person needs no key to end it.
+        self.assertEqual(other("host", "stop").returncode, 0)
+        with self.assertRaisesRegex(core.DesktopError, "has ended"):
+            core.request(host, "windows")
+
+    def test_a_busy_session_still_counts_as_running(self):
+        host = self.approved()
+        worker = core.manifest(host)["worker_pid"]
+        os.kill(worker, signal.SIGSTOP)  # as if in the middle of a long request
+        try:
+            started = time.monotonic()
+            self.assertEqual(core.active_host_session(), host)
+            self.assertLess(time.monotonic() - started, 2)
+        finally:
+            os.kill(worker, signal.SIGCONT)
+
+    def test_host_start_prints_the_key_for_later_commands(self):
+        started = subprocess.run(
+            [sys.executable, "-c", CLI, "host", "start", "--minutes=1"],
+            env=os.environ,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        result = json.loads(started.stdout)
+        self.sessions.append(result["session"])
+        with self.assertRaisesRegex(core.DesktopError, "HostNotApproved"):
+            core.request(result["session"], "windows")
+        with mock.patch.dict(os.environ, {core.HOST_KEY: result["host_key"]}):
+            core.request(result["session"], "windows")
 
     def test_pauses_while_the_person_uses_the_computer(self):
         self.person_terminal()

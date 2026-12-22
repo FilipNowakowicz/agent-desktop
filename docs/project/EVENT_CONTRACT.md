@@ -64,7 +64,7 @@ and no daemon. The first version rescans those files twice a second.
 | `session_started`, `session_ready`, `session_stopped`, `session_failed` | `mode`, `profile`, and `error` (first line only) for a failure |
 | `human_requested`, `human_withdrawn` | `reason`, `login`, `take_command`, `paste_command` |
 | `control_taken`, `control_returned` | `how`, and `browser` from a login handoff |
-| `host_requested`, `host_answered`, `host_expired` | `request`, `reason`, `minutes`, `answer`, `approve_command`, `deny_command` |
+| `host_requested`, `host_answered`, `host_expired` | `request`, `reason`, `minutes`, `ends_session` (the running host session that allowing would end), `answer`, `approve_command`, `deny_command` |
 | `operation_finished` | `operation`, `state` (`completed`, `stopped`, `cancelled`, `delivery_unknown`), `completed`, `total` |
 | `step_uncertain`, `batch_stopped` | `operation` (the traced operation's name), `reason` as N5's category |
 

@@ -1,8 +1,11 @@
 """Session creation and a local Unix socket API. No host-display fallback."""
 
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import stat
@@ -452,6 +455,32 @@ def request_budget(operation, arguments):
     return 30
 
 
+# A host session answers only the client the person approved. Each one has a
+# random key: the approved process keeps it here, the worker knows its digest, and
+# the key itself is never written to a file. A controller id would not do, since
+# any client can claim any id.
+HOST_KEY = "AGENT_DESKTOP_HOST_KEY"
+HOST_KEYS = {}
+# Tells this process's own waiting request from another client's.
+CLIENT = uuid.uuid4().hex
+
+
+def digest(secret):
+    return hashlib.sha256(secret.encode(errors="surrogateescape")).hexdigest()
+
+
+def host_key(session):
+    """This client's key for a host session: from its own approval, else from the
+    environment, which is how separate CLI commands pass it. None without one."""
+    return HOST_KEYS.get(session) or os.environ.get(HOST_KEY) or None
+
+
+def owns_host(session):
+    """Whether the person approved this client for this host session."""
+    key, expected = host_key(session), manifest(session).get("host_key_sha256")
+    return bool(key and expected) and hmac.compare_digest(digest(key), expected)
+
+
 def leave_marker(info, name):
     """Leave a note in a session's runtime directory for its busy worker."""
     try:
@@ -491,6 +520,8 @@ def request(session, operation, controller=None, **arguments):
     controller = controller_id(controller)
     if controller is not None:
         message["controller"] = controller
+    if info.get("mode") == "host" and host_key(session):
+        message["host_key"] = host_key(session)
     sent = False
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
@@ -518,6 +549,12 @@ def request(session, operation, controller=None, **arguments):
             raise DeliveryUnknown(
                 f"No reply from session {session} after sending {operation}; it "
                 "may or may not have run. Check the desktop before acting again."
+            ) from error
+        if info.get("mode") == "host" and info.get("status") == "stopped":
+            raise DesktopError(
+                f"Host session {session} has ended: it expired, was stopped, or the "
+                "person allowed another agent instead. Nothing was sent. Request "
+                "their screen again only if the task still needs it."
             ) from error
         raise DesktopError(
             f"Session unavailable: {session}; see {session_path(session) / 'session.log'}"
@@ -667,6 +704,8 @@ def create(
         info["parent_wayland"] = None
         info["host_wayland"] = parent
         info["expires_at"] = time.time() + _host_minutes * 60
+        HOST_KEYS[session] = secrets.token_hex(32)
+        info["host_key_sha256"] = digest(HOST_KEYS[session])
     from .worker import write_private
 
     write_private(root / "session.json", json.dumps(info, indent=2) + "\n")
@@ -676,6 +715,7 @@ def create(
         )
     env = os.environ.copy()
     env["AGENT_DESKTOP_SESSION_TOKEN"] = info["token"]
+    env.pop(HOST_KEY, None)  # applications in a session are not the approved client
     with (root / "session.log").open("ab") as log:
         process = subprocess.Popen(
             [
@@ -858,23 +898,50 @@ HOST_REQUEST_SECONDS = 120
 
 
 def active_host_session():
-    """The running host session's id, if any."""
-    for entry in sessions():
-        if entry.get("mode") == "host" and entry.get("status") in ("starting", "ready"):
-            return entry["session"]
+    """The running host session's id, if any. Read from its files: a worker busy
+    with a long request answers late, and must not look like no session at all."""
+    for path in sorted(state_root().glob("*/session.json")):
+        try:
+            info = json.loads(path.read_text())
+            if info["mode"] != "host":
+                continue
+            if info["status"] == "ready":
+                running = supervisor_alive(info)
+            else:
+                # Its process ids are recorded only once it is ready.
+                recent = time.time() - info["created_at"] < 30
+                running = info["status"] == "starting" and recent
+            if running:
+                return info["id"]
+        except (OSError, ValueError, KeyError):
+            continue
     return None
 
 
 def host_status():
-    """The running host session with its expiry, or {"session": None}."""
+    """The running host session with its expiry, or {"session": None}, and any
+    request waiting for the person, so they can read it before they approve."""
+    waiting = {}
+    try:
+        pending = json.loads((state_root() / HOST_REQUEST).read_text())
+    except (OSError, ValueError):
+        pending = None
+    if (
+        pending
+        and not pending.get("answer")
+        and time.time() <= pending.get("expires", 0)
+    ):
+        shown = ("reason", "minutes", "ends_session")
+        waiting["request"] = {k: pending[k] for k in shown if k in pending}
     session = active_host_session()
     if not session:
-        return {"session": None}
+        return {"session": None, **waiting}
     expires = manifest(session).get("expires_at")
     return {
         "session": session,
         "expires_at": expires,
         "seconds_left": max(0, round(expires - time.time())) if expires else None,
+        **waiting,
     }
 
 
@@ -955,9 +1022,14 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
     two minutes. Returns the host session on approval. Refuses at once when this
     process has no Wayland desktop, since an approved session could not start.
 
+    Each client needs its own approval. The client whose session is running gets
+    it back without a prompt. For another client's, the prompt says that allowing
+    ends that session, and nothing happens to it unless the person allows.
+
     With `client_approved`, the MCP client has already asked the person to allow
     this call (see `client_approves_host`), so the session starts at once with no
-    notification of its own.
+    notification of its own. Not while another client's session runs: that
+    question did not say it would end.
     """
     if not isinstance(reason, str) or not 0 < len(reason.strip()) <= 300:
         raise DesktopError("Reason must be a nonempty string of at most 300 characters")
@@ -965,14 +1037,14 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
     if not 0 <= wait <= 60:
         raise DesktopError("Wait must be between 0 and 60 seconds")
     running = active_host_session()
-    if running:
+    if running and owns_host(running):
         return {
             "session": running,
             "status": "ready",
             "approved": "already running",
             "browser": person_browser(),
         }
-    if client_approved:
+    if client_approved and not running:
         return {
             **create("host", _host_minutes=minutes),
             "approved": "by the client",
@@ -996,16 +1068,21 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
         pending = json.loads(path.read_text())
     except (OSError, ValueError):
         pending = None
+    client = digest(CLIENT)
+    own = pending and pending.get("client") == client
     if pending and time.time() > pending.get("expires", 0):
         path.unlink(missing_ok=True)
-        if not pending.get("answer"):
+        if not own or not pending.get("answer"):
             pending = None
-    same = pending and pending.get("reason") == reason.strip()
-    if pending and not same and not pending.get("answer"):
+    same = pending and own and pending.get("reason") == reason.strip()
+    # Another client's approval stays until that client has collected it.
+    open_answers = (None,) if own else (None, "approved")
+    if pending and not same and pending.get("answer") in open_answers:
         # Replacing it would let the person approve something they never saw.
         raise DesktopError(
-            "Another request for the person's screen is waiting for their answer. "
-            "Nothing was asked; try again once it is answered or has lapsed (at "
+            "Another request for the person's screen is waiting for their answer, "
+            "or was just allowed. "
+            "Nothing was asked; try again once it is settled or has lapsed (at "
             f"most {HOST_REQUEST_SECONDS / 60:g} minutes)."
         )
     if not same:
@@ -1014,7 +1091,12 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             "reason": reason.strip(),
             "minutes": minutes,
             "expires": time.time() + HOST_REQUEST_SECONDS,
+            "client": client,
         }
+        if running:
+            # Shown to the person: allowing this ends that session.
+            pending["ends_session"] = running
+            pending["ends_session_until"] = manifest(running).get("expires_at")
         path.write_text(json.dumps(pending))
         if notifies:
             # A separate process owns the notification, so this call can return.
@@ -1043,6 +1125,11 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             "No answer yet; call desktop_request_host again with the same reason "
             "to keep waiting."
         )
+        if pending.get("ends_session"):
+            detail += (
+                " Another client's session is using the screen; if the person "
+                "allows this request, that session ends."
+            )
         if not notifies:
             from . import printed
 
@@ -1062,21 +1149,34 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
         raise DesktopError("No answer from the person; the screen was not shared")
     if answer != "approved":
         raise DesktopError("The person declined; do not use their screen")
+    running = active_host_session()
+    if running and running != pending.get("ends_session"):
+        raise DesktopError(
+            "Another client's host session started after the person was asked, and "
+            "their answer did not cover ending it. Nothing was started; ask again."
+        )
+    if running:
+        destroy(running)
     return {
         **create("host", _host_minutes=current.get("minutes", pending["minutes"])),
         "approved": True,
+        **({"ended_session": running} if running else {}),
         "browser": person_browser(),
     }
 
 
-def answer_host(approve, minutes=None):
-    """Answer a pending request; approving with none pending starts a session.
+def answer_host(approve, minutes=None, start=False):
+    """Answer a pending request. With `start` and none pending, start a session
+    for the caller; approving nothing is refused, since no client would get it.
 
     `minutes` replaces the requested time. The reply says what was answered."""
     path = state_root() / HOST_REQUEST
     try:
         pending = json.loads(path.read_text())
     except (OSError, ValueError):
+        pending = None
+    if pending and time.time() > pending.get("expires", 0):
+        path.unlink(missing_ok=True)
         pending = None
     if pending:
         if approve and minutes is not None:
@@ -1088,9 +1188,20 @@ def answer_host(approve, minutes=None):
             "answer": pending["answer"],
             "reason": pending.get("reason"),
             "minutes": pending.get("minutes"),
+            **(
+                {"ends_session": pending["ends_session"]}
+                if approve and pending.get("ends_session")
+                else {}
+            ),
         }
     if not approve:
         return {"request": None, "answer": "nothing pending"}
+    if not start:
+        raise DesktopError(
+            "No request is waiting (one lapses after "
+            f"{HOST_REQUEST_SECONDS / 60:g} minutes), so nothing was allowed. The "
+            "agent must ask again."
+        )
     return create(
         "host", _host_minutes=host_minutes(15 if minutes is None else minutes)
     )

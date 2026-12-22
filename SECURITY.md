@@ -13,11 +13,14 @@ Reports in scope include, for example:
   one an operation names, or reaching the physical desktop without an approved
   host session;
 - a host session that does not expire or that can be started without approval;
+- an agent using, through the MCP tools, a host session approved for another agent;
 - the MCP server or CLI exposing a session to another local user or remotely;
 - secrets written to logs, traces or screenshots retained beyond their limits.
 
 Applications escaping a session through the shared filesystem, network or
-D-Bus services of the same user are known limits, not vulnerabilities.
+D-Bus services of the same user are known limits, not vulnerabilities. So is a
+program running as your user that answers a host request itself, for example with
+`agent-desktop host approve`.
 
 ## Reporting
 

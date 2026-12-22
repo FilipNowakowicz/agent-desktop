@@ -867,14 +867,52 @@ in the MCP server's environment. The session then starts as soon as the call run
 with no notification, no `host-request.json` and so no `host_requested` event. Set
 it only when the client really asks for that tool, even in modes that skip its
 other prompts (see [Integrations](INTEGRATIONS.md#asking-in-claude-code)): with it
-and no such prompt, an agent gets your screen without asking. The CLI ignores it,
-and `agent-desktop host start` still allows directly.
+and no such prompt, an agent gets your screen without asking. While another client's
+session runs, that question is not enough, since it does not say that session would
+end: the normal request follows. The CLI ignores the variable.
 
 ```sh
-agent-desktop host start --minutes 10   # allow without a request
-agent-desktop host status               # session, expires_at, seconds_left
+agent-desktop host start --minutes 10   # for CLI use: prints the session and its key
+agent-desktop host status               # session, seconds_left and any waiting request
 agent-desktop host stop                 # end it now (bind this to a key if you like)
 ```
+
+### Each agent needs its own approval
+
+An approval is for the client that asked, not for every agent on the computer.
+Approving creates a random key. The MCP server that asked keeps it in memory; the
+session refuses screenshots, window lists and input without it
+(`HostNotApproved`, nothing sent). Only `status` and `destroy` work without the key.
+
+- **The same agent asks again** during its session: it gets the session back with
+  no new prompt. The time limit does not change.
+- **A second agent asks:** you get a new prompt. It says that your screen is in use,
+  until when, and that allowing ends that session. Only one host session runs at a
+  time. If you allow, the first session ends and the second agent's starts; the first
+  agent must ask again. If you decline or do not answer, the first carries on. If a
+  different session has started since you were asked, your answer does not end it and
+  the agent must ask again.
+- **What counts as one agent:** one MCP server process. Subagents that share their
+  parent's server share its approval. A restarted server has lost the key and is a new
+  client: it must ask, and the prompt says that a session is still running. Until you
+  answer, that session stays until it expires or you run `host stop`.
+- **From the command line** each command is a separate process, so `host start` and
+  `host request` print `host_key`. Set `AGENT_DESKTOP_HOST_KEY` to it for the commands
+  that use the session. A repeated `host request` without the key is a new client.
+- **`host start`** allows the caller, not the next agent that asks. It is refused while
+  a session runs. As before, it answers a request that is waiting.
+- **`host approve`** answers the waiting request (`host status` shows it) and is refused
+  when there is none, for example because it lapsed.
+- **`host stop`** needs no key and ends the session whoever it is for. An agent's
+  `desktop_destroy` is refused for another agent's host session.
+
+This stops an agent from using another agent's approval through these tools, by
+mistake or by naming its session or controller id (anyone can claim a controller id;
+the key has to be known). **It does not protect against a hostile program.** Sessions
+are not a sandbox: every agent with a shell runs as your user. It can run
+`agent-desktop host approve`, `host start` or `host stop`, edit the request file, read
+saved screenshots or another process's memory, or use your compositor without Agent
+Desktop. If an agent should not be able to, do not give it an unrestricted shell.
 
 - **You come first.** When you use the mouse or keyboard, agent input is refused
   for about 3 seconds after your last activity ("UserActive", nothing sent).

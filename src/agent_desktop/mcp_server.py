@@ -913,6 +913,8 @@ def desktop_request_host(reason: str, minutes: float = 15) -> dict:
     their Firefox yourself), "prefs" is a warning to pass on, and "keys" warns when an extension there (such as Tridactyl) takes key presses
     outside text fields as commands.
     If your client asked the user before this call, the session starts at once.
+    The approval is for you alone. While another agent has the screen, the user is
+    asked whether to end its session for yours; yours can end the same way.
     If the call is refused before it runs (a client permission prompt that was
     declined or that no one could answer), nothing was started: tell the user,
     and call again only when they say so.
@@ -938,6 +940,17 @@ def desktop_control(session: str, wait_seconds: int = 0) -> dict:
 @tool()
 def desktop_destroy(session: str) -> dict:
     """Stop a session's owned processes and remove its private runtime/configuration."""
+    info = core.manifest(session)
+    if (
+        info.get("mode") == "host"
+        and info.get("status") in ("starting", "ready")
+        and not core.owns_host(session)
+    ):
+        raise core.DesktopError(
+            "The person approved this host session for another client; it was left "
+            "running. They can end it with "
+            f"`{printed.command('host', 'stop')}`."
+        )
     return core.destroy(session)
 
 

@@ -5,6 +5,8 @@ import shlex
 
 from . import printed
 from .core import (
+    HOST_KEY,
+    HOST_KEYS,
     DesktopError,
     activity,
     answer_host,
@@ -313,8 +315,9 @@ def main():
     hosting.add_argument(
         "action",
         choices=("start", "approve", "deny", "stop", "request", "status"),
-        help="start/approve: allow (approve answers a pending request); deny; "
-        "stop: end the host session; request: ask as an agent would",
+        help="approve/deny: answer a waiting request; start: allow without one "
+        "(for commands given the printed key); stop: end the host session, "
+        "whoever it is for; request: ask as an agent would",
     )
     hosting.add_argument("reason", nargs="?", help="for request")
     hosting.add_argument(
@@ -484,7 +487,7 @@ def main():
         elif command == "host":
             action = args["action"]
             if action in ("start", "approve"):
-                result = answer_host(True, args["minutes"])
+                result = answer_host(True, args["minutes"], start=action == "start")
             elif action == "deny":
                 result = answer_host(False)
             elif action == "stop":
@@ -496,6 +499,15 @@ def main():
                     result = request_host(args["reason"] or "", minutes)
             else:
                 result = host_status()
+            if result.get("session") in HOST_KEYS:
+                # Each command is a new process, so the caller must keep the key.
+                result = {
+                    **result,
+                    "host_key": HOST_KEYS[result["session"]],
+                    "next": f"Set {HOST_KEY} to host_key for each command that uses "
+                    "this session. Anyone with the key can use your screen until "
+                    "the session ends.",
+                }
         elif command == "firefox-bridge":
             from . import firefox_bridge
 

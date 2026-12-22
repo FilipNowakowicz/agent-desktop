@@ -215,6 +215,11 @@ def changes(before, after):
                 request=host["id"],
                 reason=host.get("reason"),
                 minutes=host.get("minutes"),
+                **(
+                    {"ends_session": host["ends_session"]}
+                    if host.get("ends_session")
+                    else {}
+                ),
                 approve_command=printed.command("host", "approve"),
                 deny_command=printed.command("host", "deny"),
             )

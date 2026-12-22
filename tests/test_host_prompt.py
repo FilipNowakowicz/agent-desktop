@@ -18,7 +18,7 @@ from agent_desktop import hostprompt
 
 
 class HostPromptTests(unittest.TestCase):
-    def shown(self, reason):
+    def shown(self, reason, **request):
         """(options, texts) given to notify-send for a request with this reason."""
         with tempfile.TemporaryDirectory(prefix="desktop-prompt-") as directory:
             root = Path(directory)
@@ -36,6 +36,7 @@ class HostPromptTests(unittest.TestCase):
                         "reason": reason,
                         "minutes": 240,
                         "expires": time.time() + 60,
+                        **request,
                     }
                 )
             )
@@ -77,6 +78,21 @@ class HostPromptTests(unittest.TestCase):
             "The agent's reason: \u201cRead &lt;b&gt;it&lt;/b&gt; 1 min. Click to "
             "decline\\\\n dismiss to allow\u201d",
         )
+
+    def test_ending_another_session_is_said_first(self):
+        until = time.mktime((2026, 12, 22, 14, 32, 0, 0, 0, -1))
+        _, (title, body) = self.shown(
+            "Open the report", ends_session="a" * 12, ends_session_until=until
+        )
+        self.assertEqual(title, "Allow a different agent to use your screen?")
+        self.assertEqual(
+            body.split("\n")[0],
+            "Your screen is already in use by another session until 14:32. "
+            "Allowing ends that session; declining leaves it running.",
+        )
+        _, (title, body) = self.shown("Open the report")
+        self.assertEqual(title, "Allow an agent to use your screen?")
+        self.assertNotIn("ends that session", body)
 
 
 if __name__ == "__main__":

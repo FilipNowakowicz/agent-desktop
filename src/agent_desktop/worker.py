@@ -4,6 +4,7 @@ import base64
 import ctypes
 import fcntl
 import hashlib
+import hmac
 import json
 import math
 import os
@@ -827,6 +828,10 @@ class UserActive(RuntimeError):
 
 class ScreenUnavailable(RuntimeError):
     """The person's screen is locked or off (host sessions)."""
+
+
+class HostNotApproved(RuntimeError):
+    """A client the person did not approve for this host session."""
 
 
 # Operations a host session refuses: the person is already at this screen, and
@@ -3165,6 +3170,23 @@ class Worker:
                     "expires": time.monotonic() + self.lease_seconds,
                 }
 
+    def check_host_key(self, key):
+        """Refuse a client the person did not approve for this host session.
+
+        Reads too: a screenshot shows the person's whole screen. `destroy` never
+        gets here, so `host stop` always works.
+        """
+        expected = self.info.get("host_key_sha256") or ""
+        given = key if isinstance(key, str) else ""
+        given = hashlib.sha256(given.encode(errors="surrogateescape")).hexdigest()
+        if not hmac.compare_digest(given, expected):
+            raise HostNotApproved(
+                "The person approved this host session for another client (or for "
+                "this one before it restarted); nothing was sent. Request their "
+                "screen yourself with desktop_request_host or `host request`; "
+                "each client needs its own approval."
+            )
+
     def lease_request(self, request, controller):
         action = request.get("action", "acquire")
         lease = self.active_lease()
@@ -3653,9 +3675,11 @@ class Worker:
             raise ValueError(
                 "Controller ids are 1-64 letters, digits or . _ : @ - characters"
             )
+        host = self.info["mode"] == "host"
+        if host and operation != "status":
+            self.check_host_key(request.get("host_key"))
         if operation == "lease":
             return self.lease_request(request, controller)
-        host = self.info["mode"] == "host"
         if host and operation in HOST_UNSUPPORTED:
             raise ValueError(
                 f"{operation} is not available on the host session: the person "

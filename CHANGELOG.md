@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Fixed:** Alt and a letter opened the File menu instead of the right one in GTK 3
+  applications, if the pointer had not been moved in the session.
 - **Added:** `desktop_windows` and `agent-desktop windows` list launched applications
   that have ended, with exit code, in `exited_applications`: failures always, normal
   ends for one minute.

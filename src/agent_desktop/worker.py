@@ -3087,6 +3087,18 @@ class Worker:
             result["changed"] = changed_box(previous[2], pixels, width, height)
         return result
 
+    def place_pointer(self):
+        """Put a pointer that was never moved in the middle of the desktop.
+
+        GTK 3 takes a pointer that has not been in its window to be at the
+        window's top left, which is where the File menu is. A menu opened with
+        Alt and a letter then changes to File at once.
+        """
+        if self.info["mode"] != "host" and not self.virtual_pointer.moved:
+            width, height = self.virtual_pointer.size
+            self.virtual_pointer.move(width // 2, height // 2)
+            self.virtual_pointer.sync()
+
     def settle_after(self, kind, host):
         """Settle when switching between `type` and `key` within a second.
 
@@ -4219,6 +4231,8 @@ class Worker:
             keysym = self.keysyms.resolve(key)
             layout, warning = self.bind_layout()
             self.mark_mutation()
+            if "alt" in modifiers:
+                self.place_pointer()
             keyboard.key(keysym, modifiers, repeat, layout)
             self.last_keys = ("key", time.monotonic())
         elif operation in ("key_down", "key_up"):
@@ -4237,6 +4251,8 @@ class Worker:
             if operation == "key_down":
                 self.settle_after("key", host)
                 self.mark_mutation()
+                if key in ("Alt_L", "Alt_R"):
+                    self.place_pointer()
                 keyboard.down(keysym, layout)
                 self.held_since = time.monotonic()
             else:

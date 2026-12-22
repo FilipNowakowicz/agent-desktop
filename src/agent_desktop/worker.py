@@ -484,7 +484,7 @@ TYPE_CHUNK = 10
 # Written by `destroy` on a host session, for the same reason: the person's stop
 # must not wait for a long request to finish.
 STOP_REQUESTED = "stop-requested"
-# On a host session, long typing pauses after this many characters (about 2 s) to
+# On a host session, long typing pauses after this many more characters (2 s) to
 # notice the person: their input is told apart from ours only while we send none.
 HOST_TYPE_CHECK = 200
 TAKEN_OVER = (
@@ -3278,14 +3278,15 @@ class Worker:
             return "the host session was stopped"
         return None
 
-    def host_typing_refused(self, focused, typed):
-        """Why typing on the person's screen must stop here, or None."""
+    def host_typing_refused(self, focused, look):
+        """Why typing on the person's screen must stop here, or None. `look`: also
+        pause to notice the person."""
         ended = self.host_ended()
         if ended:
             return ended
         if self.focused_window() != focused:
             return "another window took the focus"
-        if typed and typed % HOST_TYPE_CHECK == 0 and self.person_joined():
+        if look and self.person_joined():
             return "the person is using the computer"
         return None
 
@@ -4029,7 +4030,7 @@ class Worker:
             self.settle_after("key", host)
             # Characters and Tab/Return runs are sent separately, each after the
             # screen settles, so a Tab cannot overtake the text before or after it.
-            typed = 0
+            typed = looked = 0
             nested, warning = self.nested_layout()
             missing = 0
             focused = self.focused_window() if host else None
@@ -4040,7 +4041,11 @@ class Worker:
                 # Sent in chunks, so a person taking control waits for one
                 # chunk rather than the whole text.
                 for start in range(0, len(part), TYPE_CHUNK):
-                    refused = host and self.host_typing_refused(focused, typed)
+                    # Parts have any length, so count from the last look.
+                    look = typed - looked >= HOST_TYPE_CHECK
+                    if look:
+                        looked = typed
+                    refused = host and self.host_typing_refused(focused, look)
                     if refused:
                         raise HostEnded(
                             f"Typing stopped after {typed} of {len(text)} "

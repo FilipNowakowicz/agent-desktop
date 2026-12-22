@@ -324,6 +324,14 @@ class HostTests(unittest.TestCase):
 
         return finished
 
+    def person_moves_mouse(self, seconds):
+        time.sleep(0.5)  # the typing has begun
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            core.request(self.person, "move", x=200, y=200)
+            core.request(self.person, "move", x=230, y=230)
+            time.sleep(0.05)
+
     def test_stop_and_expiry_end_long_typing(self):
         self.person_terminal()
         host = self.approved()
@@ -345,17 +353,30 @@ class HostTests(unittest.TestCase):
         host = self.approved()
         time.sleep(1)
         finished = self.typing(host, "a" * 3000)
-        until = time.monotonic() + 8
-        while time.monotonic() < until:  # the person moves their own mouse
-            core.request(self.person, "move", x=200, y=200)
-            core.request(self.person, "move", x=230, y=230)
-            time.sleep(0.05)
-        self.assertIn("person is using", finished().get("error", ""))
+        self.person_moves_mouse(8)
+        # Not the refusal of a request that starts while the person is active.
+        self.assertRegex(
+            finished().get("error", ""), "Typing stopped after .*person is using"
+        )
         time.sleep(4.5)
         finished = self.typing(host, "a" * 3000)
         time.sleep(0.5)
         core.request(self.person, "launch", argv=["foot", "--config=/dev/null", "cat"])
         self.assertIn("took the focus", finished().get("error", ""))
+
+    def test_typing_many_lines_stops_for_the_person(self):
+        """Lines are sent separately, so the count of sent characters can step
+        over every multiple of 200."""
+        core.request(self.person, "launch", argv=["foot", "--config=/dev/null", "cat"])
+        wait_for(lambda: core.request(self.person, "windows")["windows"])
+        host = self.approved()
+        time.sleep(1)
+        finished = self.typing(host, "aa\n" + ("a" * 19 + "\n") * 150)
+        self.person_moves_mouse(8)
+        # Not the refusal of a request that starts while the person is active.
+        self.assertRegex(
+            finished().get("error", ""), "Typing stopped after .*person is using"
+        )
 
     def test_long_typing_without_interruption_is_complete(self):
         fixture = self.person_terminal()

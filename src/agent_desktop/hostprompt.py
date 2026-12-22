@@ -4,6 +4,7 @@ Runs detached from the requesting client, so a tool call never has to block
 for the whole time the person takes to decide.
 """
 
+import html
 import json
 import subprocess
 import sys
@@ -11,6 +12,20 @@ import time
 from pathlib import Path
 
 from . import printed
+
+
+def body(request):
+    """The notification's text. The reason is the agent's, so it is shown as one
+    quoted line after ours: notify-send expands backslash escapes, notification
+    servers read markup, and a line break could imitate the line that says what
+    a click does."""
+    reason = "".join(c if c.isprintable() else " " for c in request["reason"])
+    reason = html.escape(" ".join(reason.split()), quote=False).replace("\\", "\\\\")
+    return (
+        f"{request['minutes']:g} min. Click to allow; dismiss to decline. "
+        f"Terminal: {printed.command('host', 'approve')}\n"
+        f"The agent's reason: \u201c{reason}\u201d"
+    )
 
 
 def main():
@@ -26,9 +41,10 @@ def main():
                 f"--expire-time={remaining * 1000}",
                 "--action=default=Allow",
                 "--action=deny=Decline",
+                # Nothing after this is an option, whatever the text starts with.
+                "--",
                 "Allow an agent to use your screen?",
-                f"{request['reason']}\n{request['minutes']:g} min. Click to allow; "
-                "dismiss to decline. Terminal: " + printed.command("host", "approve"),
+                body(request),
             ],
             stdin=subprocess.DEVNULL,
             capture_output=True,

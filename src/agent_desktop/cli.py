@@ -317,7 +317,11 @@ def main():
         "stop: end the host session; request: ask as an agent would",
     )
     hosting.add_argument("reason", nargs="?", help="for request")
-    hosting.add_argument("--minutes", type=float, default=15)
+    hosting.add_argument(
+        "--minutes",
+        type=float,
+        help="default 15; with approve, replaces the time the agent asked for",
+    )
     bridging = sub.add_parser(
         "firefox-bridge",
         help="opt in to a BiDi port on your own Firefox for host sessions",
@@ -487,8 +491,9 @@ def main():
                 result = stop_host()
             elif action == "request":
                 result = {"status": "pending"}
+                minutes = 15 if args["minutes"] is None else args["minutes"]
                 while result.get("status") == "pending":
-                    result = request_host(args["reason"] or "", args["minutes"])
+                    result = request_host(args["reason"] or "", minutes)
             else:
                 result = host_status()
         elif command == "firefox-bridge":

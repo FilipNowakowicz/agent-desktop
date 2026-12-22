@@ -12,6 +12,7 @@ version may change commands, tool arguments or replies.
   no Wayland desktop, instead of waiting for an answer nobody can give. Without
   `notify-send`, the `pending` reply says to answer with `agent-desktop host approve`.
 - `view` and `take` check for a display first and say where to run the command.
+- `agent-desktop --version` prints the installed version, and `doctor` reports it.
 
 ## 0.1.0 - 2026-12-21
 

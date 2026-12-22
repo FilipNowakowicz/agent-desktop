@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import browser, core
+from . import browser, core, printed
 from .worker import find_registryd
 
 # Stock wlroots versions with the reproduced Xwayland mapping race.
@@ -239,4 +239,4 @@ def doctor(with_smoke=False):
         checks.append(smoke())
     statuses = {c["status"] for c in checks}
     overall = "fail" if "fail" in statuses else "warn" if "warn" in statuses else "ok"
-    return {"status": overall, "checks": checks}
+    return {"status": overall, "version": printed.version(), "checks": checks}

@@ -1251,6 +1251,7 @@ uv run agent-desktop prune --older-than 7
 ```sh
 uv run agent-desktop doctor          # tools, runtime directory, wlroots, accessibility
 uv run agent-desktop doctor --smoke  # also create, capture and destroy a session
+uv run agent-desktop --version       # the installed version; doctor reports it too
 ```
 
 Each check reports `ok`, `warn` or `fail` with a hint; the command exits 1 on any

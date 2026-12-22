@@ -37,6 +37,16 @@ def prefix(environ=None, base=None):
     return NAME
 
 
+def version():
+    """The installed package's version, from its metadata."""
+    from importlib import metadata
+
+    try:
+        return metadata.version(NAME)
+    except metadata.PackageNotFoundError:
+        return "unknown (not installed as a package)"
+
+
 def command(*words, environ=None, base=None):
     """A full printed command: the CLI prefix followed by quoted words."""
     return " ".join([prefix(environ, base), *(shlex.quote(str(w)) for w in words)])

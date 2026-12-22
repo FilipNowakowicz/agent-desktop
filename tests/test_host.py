@@ -270,6 +270,24 @@ class HostTests(unittest.TestCase):
         with self.assertRaisesRegex(core.DesktopError, "tabs you opened"):
             browser("click", text="Danger")
 
+    def test_stop_ends_a_long_browser_batch(self):
+        """Without a Firefox: the worker's own wait and batch loop."""
+        worker = Worker.__new__(Worker)
+        worker.stop = False
+        worker.info = {
+            "mode": "host",
+            "runtime": str(self.root),
+            "expires_at": time.time() + 60,
+        }
+        worker.browser_request = lambda step: worker.pause(20) or {"satisfied": True}
+        stopping = threading.Timer(0.5, (self.root / "stop-requested").touch)
+        stopping.start()
+        started = time.monotonic()
+        result = worker.browser_steps([{"action": "wait", "seconds": 20}] * 3)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(result["completed"], 0)
+        self.assertIn("was stopped", result["stopped"]["reason"])
+
     @unittest.skipUnless(shutil.which("systemd-inhibit"), "no systemd-inhibit")
     def test_keeps_the_computer_awake_until_it_ends(self):
         def inhibitors():
@@ -285,6 +303,89 @@ class HostTests(unittest.TestCase):
             self.skipTest("no logind inhibitors here")
         core.stop_host()
         wait_for(lambda: not inhibitors())
+
+    def typing(self, host, text):
+        """Type in the background; returns a function that waits for the outcome."""
+        outcome = {}
+
+        def send():
+            try:
+                outcome["reply"] = core.request(host, "type", text=text)
+            except core.DesktopError as error:
+                outcome["error"] = str(error)
+
+        thread = threading.Thread(target=send)
+        thread.start()
+
+        def finished():
+            thread.join(60)
+            self.assertFalse(thread.is_alive())
+            return outcome
+
+        return finished
+
+    def person_moves_mouse(self, seconds):
+        time.sleep(0.5)  # the typing has begun
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            core.request(self.person, "move", x=200, y=200)
+            core.request(self.person, "move", x=230, y=230)
+            time.sleep(0.05)
+
+    def test_stop_and_expiry_end_long_typing(self):
+        self.person_terminal()
+        host = self.approved()
+        finished = self.typing(host, "a" * 3000)
+        time.sleep(1)
+        started = time.monotonic()
+        core.stop_host()
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIn("was stopped", finished().get("error", ""))
+        time.sleep(0.5)
+        host = self.approved(minutes=0.05)
+        finished = self.typing(host, "a" * 3000)
+        self.assertIn("expired", finished().get("error", ""))
+        self.assertLess(time.time() - core.manifest(host)["expires_at"], 5)
+        wait_for(lambda: core.manifest(host)["status"] == "stopped")
+
+    def test_long_typing_stops_for_the_person_and_for_a_new_window(self):
+        self.person_terminal()
+        host = self.approved()
+        time.sleep(1)
+        finished = self.typing(host, "a" * 3000)
+        self.person_moves_mouse(8)
+        # Not the refusal of a request that starts while the person is active.
+        self.assertRegex(
+            finished().get("error", ""), "Typing stopped after .*person is using"
+        )
+        time.sleep(4.5)
+        finished = self.typing(host, "a" * 3000)
+        time.sleep(0.5)
+        core.request(self.person, "launch", argv=["foot", "--config=/dev/null", "cat"])
+        self.assertIn("took the focus", finished().get("error", ""))
+
+    def test_typing_many_lines_stops_for_the_person(self):
+        """Lines are sent separately, so the count of sent characters can step
+        over every multiple of 200."""
+        core.request(self.person, "launch", argv=["foot", "--config=/dev/null", "cat"])
+        wait_for(lambda: core.request(self.person, "windows")["windows"])
+        host = self.approved()
+        time.sleep(1)
+        finished = self.typing(host, "aa\n" + ("a" * 19 + "\n") * 150)
+        self.person_moves_mouse(8)
+        # Not the refusal of a request that starts while the person is active.
+        self.assertRegex(
+            finished().get("error", ""), "Typing stopped after .*person is using"
+        )
+
+    def test_long_typing_without_interruption_is_complete(self):
+        fixture = self.person_terminal()
+        host = self.approved()
+        time.sleep(1)
+        text = "abcdefghi " * 65 + "end"
+        core.request(host, "type", text=text + "\n")
+        wait_for((fixture / "typed.txt").exists)
+        self.assertEqual((fixture / "typed.txt").read_text(), text)
 
     def test_expires(self):
         host = self.approved(minutes=0.02)

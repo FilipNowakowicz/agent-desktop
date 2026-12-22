@@ -435,7 +435,9 @@ with the value on stdin, and its output is discarded, since a command could prin
 its input. The reply carries only `bytes`, `sha256`, the `exit_status` and
 `bytes_written` (how much of the value went to its stdin) for a
 command, and a `prefix` of `reveal` characters (default 4, 0 for none) to check
-that the right value was moved. If several elements match, nothing is sent and
+that the right value was moved. A value shorter than 16 bytes, such as a PIN or a
+one-time code, gets neither `sha256` nor `prefix`, since they would reveal it; a
+prefix is at most a quarter of the value. If several elements match, nothing is sent and
 the matches are not listed. With the effect ledger on, the file is reported as
 changed with `"content": "hidden"`.
 
@@ -871,10 +873,13 @@ agent-desktop host stop                 # end it now (bind this to a key if you 
 - **You come first.** When you use the mouse or keyboard, agent input is refused
   for about 3 seconds after your last activity ("UserActive", nothing sent).
   Activity is noticed after a 0.3 s pause in the agent's input, so a fast burst of
-  agent steps can finish before it stops. Input that carries the observation
+  agent steps can finish before it stops. Long typing pauses about every 200
+  characters to look for it, and also stops when another window takes the focus. Input that carries the observation
   token of a screenshot taken before your activity is refused too; the agent
   must look again. The new screenshot's token can be the same string when the
   windows did not change; it is still the one to use.
+- **Stop and expiry are prompt.** `host stop` and the time limit also end typing or
+  a browser batch already under way. The reply says how much was typed.
 - **Session files.** `session.json` holds the session's control token and is
   readable only by you (mode 0600).
 - **Locked or dark screen.** While a screen locker runs (hyprlock, swaylock,
@@ -1359,8 +1364,9 @@ Each session records its recent actions in `trace.jsonl`: input, launch, focus,
 UI actions, screenshots, leases and takeover changes. Each record holds the
 controller, the arguments, the focused window before and after, the duration, and
 the outcome or error. Typed text and `set_text` values are recorded only as their
-length, single-character keys as `<character>`, and launches as the program name
-and argument count. Input a person sends during takeover is never recorded. The
+length, single-character keys (with or without Shift) as `<character>`, and launches
+as the program name and argument count. A failed `desktop_browser` call keeps only the
+kind of error, such as `ValueError: ambiguous`, since the message can quote the page. Input a person sends during takeover is never recorded. The
 file is kept under 1 MB and survives `destroy` until `prune`.
 
 ```sh

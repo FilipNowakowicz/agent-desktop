@@ -68,6 +68,26 @@ Validation: `ruff check` and `ruff format --check`. On the workstation the three
 tests, `test_ui` (7 skipped) and `test_interruptions`. Full desktop suite on the build
 worker, five modules at a time: 66 of 66 modules OK.
 
+## 2026-12-22 — A host session's stop, expiry and pause reach a long request
+
+The worker looked at the time limit, a stop and the person's activity only between
+requests. In a private session standing in for the host, 2000 typed characters went
+on for 11 s after the session expired and 16 s after `host stop`, which waited for
+them, and followed the focus into a window that opened meanwhile. Now:
+
+- `host stop` and `destroy` leave a marker in the runtime directory, as `take` does,
+  before they queue. Typing (every 10 characters), browser waits and batches check it
+  and the time limit.
+- Typing on a host session stops when another window takes the focus. Every 200
+  characters it pauses until the seat is idle (about 0.3 s, at most 0.7 s); a seat
+  that stays active is the person. Compositors with ext-idle-notify version 1 skip
+  this check, since an idle inhibitor would look the same.
+
+Validation: the new tests in `tests/test_host.py` fail on `main` and pass here, with
+the takeover tests and the person's-Firefox test on a private session. Not tested: a
+real desktop, and Hyprland.
+Remaining: a single browser `fill` or key repeat already sent still finishes.
+
 ## 2026-12-22 — Chromium's own file dialog ignores Return (#256)
 
 `ChromiumMixedWorkflowTests` failed on the build worker and not on the workstation
@@ -95,6 +115,18 @@ On the workstation the Chromium `.odt` test passed with the portal and with it h
 also on unchanged `main`, before it reaches the upload: LibreOffice's "Use Word 2007
 Format" button is on screen but not found in the accessibility tree. Not fixed here.
 
+## 2026-12-22 — Every level of the state directory is private
+
+`mkdir(parents=True, mode=0o700)` applies the mode only to the last folder. When the
+first use was a profile (`create --profile`, `import-cookies`), the state directory,
+`profiles` and the profile's own folder got the umask's mode, usually 0755. Session
+directories, profile homes and notes were still private, but where the home
+directory is open, other users could list profile and session names and read
+`host-request.json`. Each level is now created 0700, and folders of the default state
+directory left open are closed on the next use.
+
+Validation: `PrivateStateTests` in `tests/test_profiles.py` fails before and passes after.
+
 ## 2026-12-22 — A first-time user follows the v0.1.0 README
 
 Followed the README literally in clean Ubuntu 24.04 containers (rootless podman on the
@@ -116,6 +148,16 @@ The documentation is fixed here; messages and behaviour follow in separate chang
 Not covered: the Firefox snap itself (containers have no snapd; the 2026-10-06 VM run
 has that evidence) and `view`/`take`, which need a display.
 
+## 2026-12-22 — `send` reports a value it could not write completely
+
+`send` with `to_file` ignored a short `os.write`, so on a full disk it replied
+`"sent": true` with the whole value's size and digest while the file held only part of
+it. For a key that a page shows once, that loses the key. It now writes everything or
+removes the file and says so.
+
+Validation: a file size limit in `tests/test_send_cookies.py` makes the first write
+short; the test fails before the change and passes after it.
+
 ## 2026-12-21 — First tagged release, 0.1.0 (#252)
 
 - `uv tool install git+…@v0.1.0` and the runtime flake by tag replace the checkout in
@@ -132,6 +174,16 @@ Chromium and LibreOffice present: 64 of 66 modules OK. `test_takeover_long_steps
 missed its 1.0 s bound by 0.09 s and passed when run alone. `test_mixed_workflow`
 failed two Chromium upload tests, also when run alone; `main` before these changes
 fails the same two.
+
+## 2026-12-22 — `send` no longer describes short values
+
+The reply's SHA-256 and prefix gave away a short value: for a 4-digit PIN the default
+prefix is the PIN, and a 6-digit code is found from its digest in under a second. A
+value under 16 bytes now gets only its size, and a prefix is at most a quarter of the
+value.
+
+Validation: a unit test for a PIN, a 6-digit code and a 16-character value fails
+before and passes after.
 
 ## 2026-12-21 — desktop_browser reaches iframes (#246)
 
@@ -167,6 +219,15 @@ send; a dialog over the frame refuses a fill in either frame), OK.
 The full desktop suite on the build worker (`on-worker run -n iframes-suite`,
 the nix shell above plus `nixpkgs#firefox`): 566 tests in 780 s, OK (57 skipped:
 the shell lacked optional tools other runs had).
+
+## 2026-12-22 — The action trace keeps no page text or shifted characters
+
+Two gaps against "no typed text" in the trace: a failed browser call stored the first
+300 characters of its message, which can list the matching elements' text and field
+values, and `shift+S` was stored as written while `S` became `<character>`. Browser
+errors now keep their type and category, as stopped batches already did.
+
+Validation: two unit tests in `tests/test_trace.py` fail before and pass after.
 
 ## 2026-12-21 — Opting in to a BiDi port on the person's own Firefox
 

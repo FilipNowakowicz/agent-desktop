@@ -20,7 +20,6 @@ import time
 import unittest
 import uuid
 from pathlib import Path
-from unittest import mock
 
 from test_runtime import running, sleeping, unique_duration, wait_for
 from test_takeover import connect
@@ -83,6 +82,7 @@ class LifecycleCase(unittest.TestCase):
                 "AGENT_DESKTOP_STATE_DIR",
                 "XDG_RUNTIME_DIR",
                 "AGENT_DESKTOP_SYSTEMD_SCOPE",
+                "DISPLAY",
             )
         }
         (self.root / "runtime").mkdir(mode=0o700)
@@ -655,9 +655,9 @@ class ViewerClosureTests(LifecycleCase):
         fake.write_text(FAKE_VIEWER)
         fake.chmod(0o700)
         # view and take want a display; the stand-in never opens it.
-        display = mock.patch.dict(os.environ, {"DISPLAY": ":no-such-display"})
-        display.start()
-        self.addCleanup(display.stop)
+        # tearDown restores it: a patch.dict stopped by addCleanup would run later and
+        # put the deleted runtime directory back for every test after this one.
+        os.environ["DISPLAY"] = ":no-such-display"
 
         server = core.request(session, "viewer_start")
         servers = self.wayvnc(session)

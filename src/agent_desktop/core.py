@@ -278,6 +278,21 @@ def renderer_hint(detail):
     )
 
 
+def xwayland_hint(detail):
+    """What to do when labwc exits because Xwayland is missing. labwc 0.9
+    (Fedora 44) does; labwc 0.20 starts without X11 applications."""
+    if (
+        "Cannot find Xwayland binary" not in detail
+        or "cannot create xwayland server" not in detail
+    ):
+        return ""
+    return (
+        ". This version of labwc does not start without Xwayland: install your "
+        "distribution's package (Fedora: xorg-x11-server-Xwayland, Arch: "
+        "xorg-xwayland, Ubuntu: xwayland)"
+    )
+
+
 def profile_holder(path):
     """The session holding an in-use profile, and how long since it last acted."""
     session = profile_last_session(path)
@@ -752,7 +767,7 @@ def create(
             detail = logs(session).get("session.log", "")[-4096:]
             raise DesktopError(
                 f"Session startup failed; see {root / 'session.log'}"
-                f"{renderer_hint(detail)}\n{detail}"
+                f"{renderer_hint(detail)}{xwayland_hint(detail)}\n{detail}"
             )
         time.sleep(0.1)
     # The process group is created exclusively for this new session.

@@ -2094,7 +2094,9 @@ class Worker:
                     "recovery": "When control returns, check the tab before "
                     "opening it again.",
                 }
-            if mutation_started and not isinstance(error, BrowserNotStarted):
+            if mutation_started and not isinstance(
+                error, (BrowserNotStarted, browser.ClickStopped)
+            ):
                 return {
                     "delivered": None,
                     "uncertain": True,

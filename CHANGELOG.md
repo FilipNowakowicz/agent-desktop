@@ -5,6 +5,9 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Fixed:** a `desktop_browser` click or fill could press a dialog that opened just as the
+  click was sent, for example its "Sign out" instead of the button below. Such a click
+  is now stopped before the page receives it and refused with `covered:`.
 - **Fixed:** `destroy` could fail with "Session unavailable" when the session's processes
   had just been killed and were still exiting. It now waits for them and cleans up.
 - **Fixed:** Alt and a letter opened the File menu instead of the right one in GTK 3

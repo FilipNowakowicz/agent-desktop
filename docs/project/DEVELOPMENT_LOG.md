@@ -5,6 +5,30 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A click no longer lands on a dialog that just opened
+
+`test_dataset_workflow` failed once with a page element not found, beside a second suite.
+Reproduced under load: the driver clicked "Previous", the session-expiry dialog opened
+between the bridge's cover check and the click, and its "Sign out" got the click. The page
+was then gone (`signed_out: true`), and the reply still said the click on "Previous" was
+delivered. Landing on the backdrop instead, the click did nothing. An agent on a real site
+would meet the same, so the product was changed and not the test.
+
+The check and the click are separate commands; under load a dialog could slip in up to
+about 80 ms after the click was asked for. Now the page's window watches the click. If the
+first press lands on something other than the element, by the same rules as the cover
+check, no part of the click reaches the page's elements and the reply is `covered:`, not
+an uncertain delivery. Limits: a cover that opens at that moment in an enclosing document,
+over a frame, is not seen; a page's own capture listener on `window`, added earlier, still
+sees the events. New behaviour to know: a sibling overlay that appears on hover now
+refuses the click, where before the overlay got it.
+
+Validation on the build worker. A dialog timed to open around the click, under load: 15 of
+78 clicks went to the dialog before, 0 of 108 now. The workflow test with the dialog
+opening as the pointer arrives: 8 of 8 failed before, 0 of 8 now. A new test does the same
+for `click` and `fill` on a small page. Clicks that navigate, close the tab, or open a
+popup, alert or confirm reply as before. Full suite: see the pull request.
+
 ## 2026-12-23 — Destroy waits for a killed supervisor to finish exiting
 
 `test_destroy_recovers_session_without_supervisors` failed once with "connection refused"

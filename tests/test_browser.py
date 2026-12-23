@@ -99,6 +99,31 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(self.browser("click", selector="#under")["delivered"])
         self.assertEqual(self.browser("text", selector="#out")["text"], "under")
 
+    def test_a_modal_that_opens_under_the_click_does_not_get_it(self):
+        # It opens after the cover check: on the pointer's move, just before the press.
+        self.page.write_text(
+            '<title>Late</title><p id="out">none</p><input id="field">'
+            '<button id="next" onclick="out.textContent=\'next\'">Next</button>'
+            '<div id="modal" style="display:none;position:fixed;inset:0"'
+            " onpointerdown=\"out.textContent='modal'\""
+            " onclick=\"out.textContent='modal'\"></div>"
+            "<script>for (const e of [next, field]) e.onpointermove = () => "
+            '{modal.style.display = "block"};</script>'
+        )
+        self.browser("start")
+        for action, target, extra in (
+            ("click", "#next", {}),
+            ("fill", "#field", {"value": "x"}),
+        ):
+            with self.subTest(action):
+                self.browser("open", url=self.page.as_uri())
+                with self.assertRaisesRegex(
+                    core.DesktopError, "covered: .*modal.*stopped before the page"
+                ) as caught:
+                    self.browser(action, selector=target, **extra)
+                self.assertNotIsInstance(caught.exception, core.DeliveryUnknown)
+                self.assertEqual(self.browser("text", selector="#out")["text"], "none")
+
     def test_label_and_its_control_are_not_covering_each_other(self):
         # Custom controls: a styled span inside the label over a hidden
         # checkbox, and an input stretched over its own label.

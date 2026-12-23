@@ -8,7 +8,7 @@ import unittest
 from importlib import metadata
 from unittest import mock
 
-from agent_desktop import cli, doctor, printed
+from agent_desktop import cli, doctor, mcp_server, printed
 
 
 class VersionTests(unittest.TestCase):
@@ -32,6 +32,11 @@ class VersionTests(unittest.TestCase):
             with mock.patch.dict(os.environ):
                 self.assertEqual(doctor.doctor()["version"], "9.8.7")
         version.assert_called_with("agent-desktop")
+
+    def test_the_mcp_server_tells_clients_the_same_version(self):
+        # Not the MCP SDK's version, which is the default.
+        options = mcp_server.mcp._mcp_server.create_initialization_options()
+        self.assertEqual(options.server_version, metadata.version("agent-desktop"))
 
     def test_commands_do_not_receive_the_option(self):
         for command in ("view", "take"):

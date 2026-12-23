@@ -489,6 +489,16 @@ class HostTests(unittest.TestCase):
         wait_for(lambda: core.manifest(host)["status"] == "stopped", timeout=10)
         self.assertIsNone(core.active_host_session())
 
+    def test_expires_when_the_clock_is_set_back(self):
+        # Approved while this process's clock is an hour ahead of the worker's:
+        # to the worker, a clock set back an hour after the approval.
+        real = time.time
+        with mock.patch("time.time", lambda: real() + 3600):
+            host = self.approved(minutes=0.05)
+        self.assertGreater(core.manifest(host)["expires_at"], real() + 3000)
+        self.assertLessEqual(core.host_status()["seconds_left"], 3)
+        wait_for(lambda: core.manifest(host)["status"] == "stopped", timeout=10)
+
 
 class HostLaunchTests(unittest.TestCase):
     def test_launches_outside_the_session(self):

@@ -512,12 +512,34 @@ def owns_host(session):
     return bool(key and expected) and hmac.compare_digest(digest(key), expected)
 
 
+def uptime():
+    """Seconds since boot, suspend included. The same in every process, and
+    setting the computer's clock does not change it."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
 def leave_marker(info, name):
-    """Leave a note in a session's runtime directory for its busy worker."""
+    """Leave a note in a session's runtime directory for its busy worker, holding
+    the uptime it was written at."""
     try:
-        (Path(info["runtime"]) / name).touch(mode=0o600)
+        path = Path(info["runtime"]) / name
+        path.touch(mode=0o600)
+        path.write_text(str(uptime()))
     except (KeyError, OSError):
         pass
+
+
+def host_seconds_left(info):
+    """Seconds until a host session expires (0 or less: it has), or None.
+
+    By the wall clock or by the uptime, whichever ends first: a clock set back
+    must not extend what the person approved."""
+    if not info.get("expires_at"):
+        return None
+    left = info["expires_at"] - time.time()
+    if info.get("expires_uptime"):
+        left = min(left, info["expires_uptime"] - uptime())
+    return left
 
 
 def request(session, operation, controller=None, **arguments):
@@ -727,6 +749,7 @@ def create(
         info["parent_wayland"] = None
         info["host_wayland"] = parent
         info["expires_at"] = time.time() + _host_minutes * 60
+        info["expires_uptime"] = uptime() + _host_minutes * 60
         HOST_KEYS[session] = secrets.token_hex(32)
         info["host_key_sha256"] = digest(HOST_KEYS[session])
     from .worker import write_private
@@ -982,11 +1005,12 @@ def host_status():
     session = active_host_session()
     if not session:
         return {"session": None, **waiting}
-    expires = manifest(session).get("expires_at")
+    info = manifest(session)
+    left = host_seconds_left(info)
     return {
         "session": session,
-        "expires_at": expires,
-        "seconds_left": max(0, round(expires - time.time())) if expires else None,
+        "expires_at": info.get("expires_at"),
+        "seconds_left": None if left is None else max(0, round(left)),
         **waiting,
     }
 

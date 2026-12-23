@@ -55,6 +55,11 @@ SESSION_STORE_BYTES = 256 * 1024 * 1024  # decoded; a larger claim is corrupt
 # after the import: long enough for the task, short enough that a login the
 # person did not ask to remember does not stay in the profile for weeks.
 SESSION_COOKIE_HOURS = 24
+# cookies.sqlite holds expiry in milliseconds from this schema on (Firefox 153 ESR
+# and 162 have it; 140 ESR, with schema 15, does not), in seconds before it. The
+# values cannot tell: a year-9999 cookie in seconds is as large as a current one
+# in milliseconds.
+MILLISECOND_SCHEMA = 17
 
 
 def firefox_roots(env=None):
@@ -295,6 +300,11 @@ def origin_suffix(attributes):
     return "^" + "&".join(parts) if parts else ""
 
 
+def stored_expiry(seconds, milliseconds):
+    """A time in seconds, in the unit a cookies.sqlite stores."""
+    return int(seconds * 1000) if milliseconds else int(seconds)
+
+
 def session_row(cookie, expiry, now, index):
     """moz_cookies column values for one session store cookie."""
     same_site = cookie.get("sameSite") if isinstance(cookie.get("sameSite"), int) else 0
@@ -354,12 +364,7 @@ def cookie_rows(connection, sites):
     columns = [d[0] for d in cursor.description]
     host = columns.index("host")
     rows = [r for r in cursor if matches(r[host], sites)]
-    # Firefox 160 (schema 17) stores expiry in milliseconds, older ones in
-    # seconds. Go by the stored values (any year-5000+ second count is a
-    # millisecond one), else by the schema version.
-    (latest,) = connection.execute("SELECT max(expiry) FROM moz_cookies").fetchone()
-    milliseconds = latest > 10**11 if latest else version >= 17
-    return columns, rows, schema, version, milliseconds
+    return columns, rows, schema, version, version >= MILLISECOND_SCHEMA
 
 
 def import_firefox_cookies(profile, sites, source=None):
@@ -375,9 +380,9 @@ def import_firefox_cookies(profile, sites, source=None):
     session, store, problems = read_session_cookies(source, sites)
     now = time.time()
     until = now + SESSION_COOKIE_HOURS * 3600
-    expiry = int(until * 1000) if milliseconds else int(until)
+    # Their expiry is set below, in the unit of the profile's own database.
     session_rows = [
-        session_row(c, expiry, int(now * 1_000_000), i) for i, c in enumerate(session)
+        session_row(c, None, int(now * 1_000_000), i) for i, c in enumerate(session)
     ]
     # A cookie is one (name, host, path, originAttributes); the session store's
     # copy is the browser's current one, so it replaces a persistent row.
@@ -408,6 +413,25 @@ def import_firefox_cookies(profile, sites, source=None):
                 for statement in schema:
                     connection.execute(statement)
                 connection.execute(f"PRAGMA user_version = {int(version)}")
+            # An existing database may be from an older or newer Firefox than the
+            # person's, with expiry in the other unit.
+            (own,) = connection.execute("PRAGMA user_version").fetchone()
+            own_milliseconds = own >= MILLISECOND_SCHEMA
+            for row in session_rows:
+                row["expiry"] = stored_expiry(until, own_milliseconds)
+            if own_milliseconds != milliseconds:
+                at = columns.index("expiry")
+                rows = [
+                    (
+                        *row[:at],
+                        stored_expiry(
+                            (row[at] or 0) / 1000 if milliseconds else row[at] or 0,
+                            own_milliseconds,
+                        ),
+                        *row[at + 1 :],
+                    )
+                    for row in rows
+                ]
             existing = [
                 r[1] for r in connection.execute("PRAGMA table_info(moz_cookies)")
             ]
@@ -502,12 +526,7 @@ def keep_session_cookies(directory, since=None, now=None):
                 problems.append("cookies.sqlite has no moz_cookies table")
                 return result
             version = connection.execute("PRAGMA user_version").fetchone()[0]
-            (latest,) = connection.execute(
-                "SELECT max(expiry) FROM moz_cookies"
-            ).fetchone()
-            # As in cookie_rows: milliseconds from Firefox 160 (schema 17).
-            milliseconds = latest > 10**11 if latest else version >= 17
-            expiry = int(until * 1000) if milliseconds else int(until)
+            expiry = stored_expiry(until, version >= MILLISECOND_SCHEMA)
             rows = [
                 session_row(c, expiry, int(now * 1_000_000), i)
                 for i, c in enumerate(session)

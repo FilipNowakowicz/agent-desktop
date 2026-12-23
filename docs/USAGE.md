@@ -6,10 +6,12 @@ targets an explicit session identifier. For a first session, start with the
 
 ## Use a persistent desktop
 
-Complete the [installation steps](../README.md#installation), then run:
+Complete the [installation steps](../README.md#installation). The commands in this guide
+start with `uv run`, for a checkout of the repository (after
+`uv sync --managed-python --locked`). If you installed the package with
+`uv tool install`, leave `uv run` out:
 
 ```sh
-uv sync --managed-python --locked
 uv run agent-desktop create
 # Optional alternative: create --mode visible opens a host window.
 # Commands return JSON. Use the returned session identifier:

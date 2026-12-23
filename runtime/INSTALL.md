@@ -10,7 +10,8 @@ the [README](../README.md#installation), skip the clone, use the README's runtim
 commands, and run `agent-desktop` without `uv run`. The desktop
 runtime is the compositor and session tools, and comes from one of the two supported paths
 below. Fedora and Arch also run in CI (see `.github/workflows/checks.yml`), but they
-are not documented installation targets yet. CI runs them in containers without
+are not supported installation targets yet; [their packages](#fedora-and-arch) are listed
+below. CI runs them in containers without
 SELinux. On Fedora with SELinux enforcing, the session starts Fedora's
 `at-spi-bus-launcher` itself, because the policy refuses to let the session's
 private bus start it. If accessibility still cannot start, the session runs
@@ -81,6 +82,24 @@ there. CI runs 100 loaded Xwayland repetitions on stock Ubuntu packages, which
 bounds the risk but does not prove it absent. If X11 windows fail to appear,
 report it with the `doctor` output.
 
+## Fedora and Arch
+
+Not supported targets yet. On 2026-12-23 these packages were enough on clean Fedora 44,
+Fedora 45 and Arch virtual machines, with SELinux enforcing on Fedora:
+
+```sh
+# Fedora
+sudo dnf install labwc grim dbus-daemon xorg-x11-server-Xwayland \
+  foot wayvnc tigervnc at-spi2-core
+# Arch
+sudo pacman -Syu --needed labwc grim dbus xorg-xwayland \
+  foot wayvnc tigervnc at-spi2-core
+```
+
+Fedora 44's labwc 0.9.6 does not start without Xwayland, even if you use no X11
+applications. On Fedora, `doctor` warns that X11 windows may stay unmapped with its
+wlroots; native Wayland applications are not affected (see [the repair](README.md)).
+
 ## Firefox
 
 `desktop_browser` needs a `firefox` on PATH; the runtime does not include one, and
@@ -108,9 +127,9 @@ profile stay, but `firefox` then starts Mozilla's build, which has its own profi
 | Tool | Needed for |
 | --- | --- |
 | labwc, grim, dbus-daemon | Every session (required) |
-| Xwayland | X11 applications |
+| Xwayland | X11 applications; labwc 0.9 (Fedora 44) does not start without it |
 | wayvnc + TigerVNC `vncviewer` | `view` (watch) and `take` (human takeover) |
-| wl-clipboard | Clipboard handling, including clearing it after takeover |
+| wl-clipboard | `wl-copy` and `wl-paste` in a session, and the tests; Agent Desktop itself does not use it |
 | at-spi2-core | Semantic UI tools (`desktop_ui`, `desktop_ui_action`) |
 | foot | A terminal for trying sessions by hand |
 

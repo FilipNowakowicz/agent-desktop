@@ -174,6 +174,12 @@ def session_path(session):
     return root
 
 
+def session_home(session, info=None):
+    """The session's home directory: its profile's, when it uses one."""
+    info = manifest(session) if info is None else info
+    return Path(info.get("home") or session_path(session) / "home")
+
+
 def private_state(path=None):
     """Create the state directory, and the folders down to `path` inside it, each
     0700: mkdir(parents=True) would give the upper ones the umask's mode. Folders
@@ -1579,9 +1585,7 @@ def wait(
         if not isinstance(file, str) or not file.startswith(("~/", "/")):
             raise DesktopError('file starts with "~/" (the session home) or "/"')
         target = (
-            session_path(session) / "home" / file[2:]
-            if file.startswith("~/")
-            else Path(file)
+            session_home(session) / file[2:] if file.startswith("~/") else Path(file)
         )
     wants_element = any(v is not None for v in (element, role, text, state))
     element_gone = gone and not wants_window

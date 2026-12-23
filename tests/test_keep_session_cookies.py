@@ -105,6 +105,14 @@ class KeepSessionCookiesTests(unittest.TestCase):
         self.assertEqual((name, value), ("sid", "private-new"))
         self.assertEqual(expiry, int((now + DAY) * 1000))
 
+    def test_a_far_expiry_in_seconds_is_not_milliseconds(self):
+        # Year 9999, as some sites set it: over 10**11 although in seconds.
+        self.database(rows=[("far", "1", "other.example", 253402300799)])
+        self.store([session_cookie("shop.example", "sid", "private-new")])
+        now = time.time()
+        self.assertEqual(cookies.keep_session_cookies(self.profile, now=now)["kept"], 1)
+        self.assertEqual(self.stored()[1][4], int(now + DAY))
+
     def test_stale_and_unclean_stores(self):
         self.database()
         started = time.time()

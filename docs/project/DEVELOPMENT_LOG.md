@@ -22,6 +22,35 @@ Not changed: the 5 minutes to answer a host request still follow the wall clock.
 Validation: `tests/test_clock.py` with a fake clock; three of its tests fail on the old
 code. `tests/test_host.py` runs a session on a private stand-in screen, approved by a
 process whose clock is an hour ahead. No real clock was changed. Full suite: see the
+## 2026-12-23 — Copied cookies expire on time between Firefox versions
+
+`cookies.sqlite` holds expiry in milliseconds from schema 17 on and in seconds before it.
+`import-cookies` wrote the unit of the person's Firefox into a profile that another
+version had created. From new to old, a 24-hour login got an expiry 1000 times too large
+and would not have ended. From old to new, cookies looked expired since 1970.
+
+Both directions now convert to the unit of the profile's own database. The unit is taken
+from the schema version alone. Until now a stored value over 10^11 meant milliseconds, but
+a year-9999 cookie in seconds is over that too; after a login handoff the kept session
+cookies then got the same 1000-fold expiry.
+
+A profile that already has such cookies is not repaired: import the site again, or use
+`forget-site`. Firefox 153 ESR already has schema 17, not only 160 as noted before.
+
+Validation: new tests in `tests/test_profiles.py` (all four combinations) and
+`tests/test_keep_session_cookies.py` fail on the old code. The unit was read from
+databases that headless Firefox 140 ESR (seconds, schema 15), 153 ESR and 162 (both
+milliseconds, schema 17) wrote. No import was opened in an older Firefox. Full suite: see
+the pull request.
+## 2026-12-23 — `wait` finds `~/` files in a session with a profile
+
+`desktop_wait` and `expect` with `file="~/..."` looked in the session's own directory.
+With a profile the home is the profile's, so the file was never found and the wait
+always timed out. An old file in the session's directory could also satisfy it. The
+checks of durable jobs and `home()` in scripts were right; all three now share one
+function.
+
+Validation: a new test in `tests/test_wait.py` fails on the old code. Full suite: see the
 pull request.
 
 ## 2026-12-23 — A full disk does not end a session at hand-back

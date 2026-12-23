@@ -3565,20 +3565,36 @@ class Worker:
     def take_requested(self):
         """A `take` is waiting behind the current request. A marker older than
         TAKE_MARKER_SECONDS was left by a client that died; it is ignored."""
+        from . import core
+
         if not self.info.get("runtime"):
             return False
+        marker = Path(self.info["runtime"]) / TAKE_REQUESTED
         try:
-            written = (Path(self.info["runtime"]) / TAKE_REQUESTED).stat().st_mtime
+            age = core.uptime() - float(marker.read_text())
+        except ValueError:
+            # Empty: just being written, or left by an earlier version's client.
+            try:
+                age = time.time() - marker.stat().st_mtime
+            except OSError:
+                return False
         except OSError:
             return False
-        return time.time() - written < TAKE_MARKER_SECONDS
+        # A negative age is a clock set back since, so the marker is not new.
+        return 0 <= age < TAKE_MARKER_SECONDS
+
+    def expired(self):
+        from . import core
+
+        left = core.host_seconds_left(self.info)
+        return left is not None and left <= 0
 
     def host_ended(self):
         """Why a host session must send nothing more, or None: it expired or was
         stopped while the current request ran."""
         if self.info.get("mode") != "host":
             return None
-        if time.time() >= self.info.get("expires_at", math.inf):
+        if self.expired():
             return "the host session expired"
         if self.stop or Path(self.info["runtime"], STOP_REQUESTED).exists():
             return "the host session was stopped"
@@ -4700,10 +4716,7 @@ class Worker:
                 Path(self.info["runtime"], TAKE_REQUESTED).unlink(missing_ok=True)
             self.save("ready", worker_pid=os.getpid(), guardian_pid=os.getppid())
             while not self.stop:
-                if (
-                    self.info.get("expires_at")
-                    and time.time() >= self.info["expires_at"]
-                ):
+                if self.expired():
                     print("Host session expired", file=sys.stderr, flush=True)
                     break
                 self.trim_logs()

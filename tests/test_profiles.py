@@ -455,6 +455,51 @@ class CookieImportTests(unittest.TestCase):
         )
         self.assertAlmostEqual(expiry / 1000, before + 24 * 3600, delta=60)
 
+    def test_expiry_follows_the_schema_of_the_profile(self):
+        """The person's Firefox and the profile's can store different units."""
+        later = 4102444800
+        far = 253402300799  # year 9999, set by some sites, over 10**11 in seconds
+        for source_version, own_version in ((17, 16), (16, 17), (17, 17), (16, 16)):
+            with self.subTest(source=source_version, profile=own_version):
+                units = {16: 1, 17: 1000}
+                source = self.person([("kept", "1", "shop.example")])
+                with sqlite3.connect(source / "cookies.sqlite") as connection:
+                    connection.execute(
+                        "UPDATE moz_cookies SET expiry = ?",
+                        (later * units[source_version],),
+                    )
+                    connection.execute(f"PRAGMA user_version = {source_version}")
+                connection.close()
+                self.session_store(source, [session_cookie("shop.example", "sid", "1")])
+                profile = f"p{source_version}-{own_version}"
+                database = (
+                    core.profile_path(profile)
+                    / "home/.mozilla/agent-desktop/cookies.sqlite"
+                )
+                database.parent.mkdir(parents=True)
+                with sqlite3.connect(database) as connection:
+                    connection.execute(FIREFOX_COOKIES)
+                    connection.execute(f"PRAGMA user_version = {own_version}")
+                    connection.execute(
+                        "INSERT INTO moz_cookies (name, value, host, path, expiry) "
+                        "VALUES ('far', '1', 'other.example', '/', ?)",
+                        (far * units[own_version],),
+                    )
+                connection.close()
+                before = time.time()
+                cookies.import_firefox_cookies(profile, ["shop.example"], source)
+                with sqlite3.connect(database) as connection:
+                    stored = dict(
+                        connection.execute("SELECT name, expiry FROM moz_cookies")
+                    )
+                connection.close()
+                unit = units[own_version]
+                self.assertEqual(stored["far"], far * unit)
+                self.assertEqual(stored["kept"], later * unit)
+                self.assertAlmostEqual(
+                    stored["sid"] / unit, before + 24 * 3600, delta=60
+                )
+
     def test_newest_session_store_and_corrupt_ones(self):
         source = self.person([("keep", "1", "shop.example")])
         older = self.session_store(
@@ -679,6 +724,7 @@ class CookieImportTests(unittest.TestCase):
         )
         with sqlite3.connect(database) as connection:
             connection.execute("UPDATE moz_cookies SET expiry = expiry * 1000")
+            connection.execute("PRAGMA user_version = 17")
         result = cookies.site_cookies("cloud", ["google.com"])
         sid = [c for c in result["cookies"] if c["name"] == "SID"][0]
         self.assertEqual(sid["expires"], "2027-01-01T00:00:00Z")

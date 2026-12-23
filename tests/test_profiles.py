@@ -1,6 +1,7 @@
 """Named profiles keep a session home (e.g. logins) for later sessions only."""
 
 import asyncio
+import contextlib
 import http.server
 import json
 import os
@@ -959,6 +960,45 @@ class ProfileTests(unittest.TestCase):
             core.profiles()[0]["last_session"],
             {"session": result["session"], "status": "ready"},
         )
+
+    def test_changing_a_profile_first_stops_an_abandoned_session(self):
+        source = self.root / "person"
+        source.mkdir()
+        with contextlib.closing(sqlite3.connect(source / "cookies.sqlite")) as jar:
+            jar.execute(
+                "CREATE TABLE moz_cookies (name TEXT, value TEXT, host TEXT, "
+                "path TEXT, expiry INTEGER)"
+            )
+            jar.execute(
+                "INSERT INTO moz_cookies VALUES ('a', 'b', 'uni.example', '/', 1)"
+            )
+            jar.commit()
+        for name, change in (
+            ("deleted", lambda: core.delete_profile("deleted")),
+            ("forgot", lambda: cookies.forget_site("forgot", ["uni.example"])),
+            (
+                "imported",
+                lambda: cookies.import_firefox_cookies(
+                    "imported", ["uni.example"], source
+                ),
+            ),
+        ):
+            with self.subTest(name):
+                session = self.create(name)
+                # Stands in for a Firefox that keeps saving to its profile.
+                writer = 'while :; do mkdir -p "$HOME"; date > "$HOME/late"; done'
+                app = core.request(session, "launch", argv=["sh", "-c", writer])
+                info = core.manifest(session)
+                for pid in (info["guardian_pid"], info["worker_pid"]):
+                    os.kill(pid, signal.SIGKILL)
+                path = core.profile_path(name)
+                wait_for(lambda path=path: not core.profile_in_use(path))
+                self.assertNotIn(process_state(app["pid"]), (None, "Z"))
+                change()
+                self.assertIn(process_state(app["pid"]), (None, "Z"))
+                self.assertEqual(core.manifest(session)["status"], "stopped")
+                time.sleep(0.2)
+                self.assertEqual(path.exists(), name != "deleted")
 
     def test_failed_end_is_reported_to_the_next_session(self):
         session = self.create("failed")

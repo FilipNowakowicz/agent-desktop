@@ -396,6 +396,7 @@ def import_firefox_cookies(profile, sites, source=None):
             raise core.DesktopError(
                 f"Profile {profile} is in use by a session; destroy it first"
             ) from None
+        core.recover_abandoned(path)
         target = home / SESSION_FIREFOX
         core.private_state(target)
         database = target / "cookies.sqlite"
@@ -559,6 +560,7 @@ def forget_site(profile, sites):
             raise core.DesktopError(
                 f"Profile {profile} is in use by a session; destroy it first"
             ) from None
+        core.recover_abandoned(path)
         removed_cookies = 0
         database = target / "cookies.sqlite"
         if database.is_file() and not database.is_symlink():

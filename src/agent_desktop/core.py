@@ -371,6 +371,21 @@ def profile_state(path):
     return state
 
 
+def recover_abandoned(path):
+    """Stop what an abandoned session left running on a profile, and return the
+    profile's state.
+
+    Both supervisors died, which released the lock, while the session's
+    applications may still write to the profile: a Firefox would bring back a
+    deleted profile or a forgotten login.
+    """
+    state = profile_state(path)
+    if state and state["status"] == "abandoned":
+        recover(state["session"], manifest(state["session"]))
+        state = profile_state(path)
+    return state
+
+
 def profiles():
     root = state_root() / "profiles"
     results = []
@@ -410,6 +425,7 @@ def delete_profile(name):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise DesktopError(f"Profile {name} is in use by a session") from None
+        recover_abandoned(path)
         shutil.rmtree(path)
     return {"profile": name, "deleted": True}
 
@@ -603,10 +619,7 @@ def attach_profile(session, profile, controller=None):
         raise DesktopError("Unsafe profile directory")
     if profile_in_use(path):
         raise profile_busy(profile, path)
-    previous = profile_state(path)
-    if previous and previous["status"] == "abandoned":
-        recover(previous["session"], manifest(previous["session"]))
-        previous = profile_state(path)
+    previous = recover_abandoned(path)
     try:
         request(session, "attach_profile", controller, profile=profile)
     except Exception:
@@ -653,12 +666,7 @@ def create(
             raise DesktopError("Unsafe profile directory")
         if profile_in_use(home.parent):
             raise profile_busy(profile, home.parent)
-        previous = profile_state(home.parent)
-        if previous and previous["status"] == "abandoned":
-            # Both supervisors died, releasing the lock while the old session's
-            # applications may still write to the profile: stop them first.
-            recover(previous["session"], manifest(previous["session"]))
-            previous = profile_state(home.parent)
+        previous = recover_abandoned(home.parent)
     paths = {}
     required = ("grim",) if mode == "host" else ("labwc", "grim", "dbus-daemon")
     for tool in required:

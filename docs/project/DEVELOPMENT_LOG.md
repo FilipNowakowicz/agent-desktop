@@ -5,6 +5,21 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Changing a profile first stops an abandoned session
+
+When both supervisors of a session are killed, its applications keep running and the
+profile's lock is free. `create` stops them first, but `delete-profile`, `forget-site` and
+`import-cookies` did not. With a real Firefox, `delete-profile` replied `deleted: true`
+while Firefox ran on, and the profile's folder was there again 2 s later; `forget-site`
+failed with "database is locked".
+
+All three now recover the abandoned session first, as `create` does, while they hold the
+profile's lock. If that fails, nothing is changed. `site-cookies` only reads and stops
+nothing.
+
+Validation: a new test in `tests/test_profiles.py` kills both supervisors of a session
+whose application keeps writing to the profile; all three cases fail on the old code.
+Full suite: see the pull request.
 ## 2026-12-23 — `to_file` keeps an existing file until the new one is whole
 
 Four ways to lose a file, all reproduced:

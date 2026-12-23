@@ -23,9 +23,9 @@ see the pull request.
 [Report](../trials/2026-12-23-virtual-machines-and-a-console-login.md): 61 calls in 2
 transcripts, all after the morning's review. New use: operating virtual machines through a
 viewer. One defect, reproduced on `3217b9f`: after a page fails to load, `start` and `wait` run
-to their timeouts, `text` returns an empty string, and none of them says so. Proposed: report
-the failure at once, and a short note on virtual machines in the guide. Neither is done yet.
-Documentation only; no tests were run.
+to their timeouts, `text` returns an empty string, and none of them says so. Both
+suggestions, reporting the failure at once and a short note on virtual machines in the
+guide, are done in 0.2.3 (entry above).
 
 ## 2026-12-23 — A click after typing no longer misses on pages that scroll smoothly
 

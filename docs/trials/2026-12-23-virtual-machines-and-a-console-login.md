@@ -96,3 +96,5 @@ the better route, and the desktop was mostly useful for clicks.
 A session type that drives a virtual machine directly is already listed in the
 [big directions](../research/2026-11-10-big-directions-wip.md). One use is not enough
 evidence to start on it.
+
+**Follow-up, the same day:** both are done and in 0.2.3.

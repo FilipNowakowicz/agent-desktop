@@ -3,14 +3,6 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
-
-- **Fixed:** after a page failed to load, `desktop_browser` `start` and `wait` ran to their
-  timeouts and `text` returned an empty string, without saying so. They and `find` now reply
-  `load_failed` with Firefox's reason, and `open` fails with it instead of calling the
-  delivery uncertain.
-- **Documentation:** how to work with a virtual machine in a viewer.
-
 ## 0.2.3 - 2026-12-23
 
 - **Security:** a name that is no key, such as a password sent to `desktop_key` by mistake,
@@ -31,6 +23,11 @@ version may change commands, tool arguments or replies.
 - **Fixed:** opening a profile while another session was still starting on it could stop
   that session. The later one is now refused, as when the profile is in use.
 - **Fixed:** `wait` with `file="~/..."` never found the file in a session with a profile.
+- **Fixed:** after a page failed to load, `desktop_browser` `start` and `wait` ran to their
+  timeouts and `text` returned an empty string, without saying so. They and `find` now reply
+  `load_failed` with Firefox's reason, and `open` fails with it instead of calling the
+  delivery uncertain.
+- **Documentation:** how to work with a virtual machine in a viewer.
 
 ## 0.2.2 - 2026-12-23
 

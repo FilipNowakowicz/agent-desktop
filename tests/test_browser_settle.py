@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_runtime import wait_for
+from test_runtime import keep_logs, wait_for
 
 from agent_desktop import browser as page_browser
 from agent_desktop import core
@@ -199,6 +199,7 @@ class SettleTests(unittest.TestCase):
         self.token = core.manifest(self.session)["token"]
 
     def tearDown(self):
+        keep_logs(self, self.root, self.session)
         core.destroy(self.session)
         wait_for(lambda: not owned_processes(self.token))
         self.server.shutdown()

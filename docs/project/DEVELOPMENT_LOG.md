@@ -20,6 +20,29 @@ itself: the cause was reproduced on a small page with the same message.
 
 Validation: a new test clicks and fills on a 12,000-pixel page with smooth scrolling. It
 fails on the old code with the agent's message. Full suite: see the pull request.
+## 2026-12-23 — A click no longer lands on a dialog that just opened
+
+`test_dataset_workflow` failed once with a page element not found, beside a second suite.
+Reproduced under load: the driver clicked "Previous", the session-expiry dialog opened
+between the bridge's cover check and the click, and its "Sign out" got the click. The page
+was then gone (`signed_out: true`), and the reply still said the click on "Previous" was
+delivered. Landing on the backdrop instead, the click did nothing. An agent on a real site
+would meet the same, so the product was changed and not the test.
+
+The check and the click are separate commands; under load a dialog could slip in up to
+about 80 ms after the click was asked for. Now the page's window watches the click. If the
+first press lands on something other than the element, by the same rules as the cover
+check, no part of the click reaches the page's elements and the reply is `covered:`, not
+an uncertain delivery. Limits: a cover that opens at that moment in an enclosing document,
+over a frame, is not seen; a page's own capture listener on `window`, added earlier, still
+sees the events. New behaviour to know: a sibling overlay that appears on hover now
+refuses the click, where before the overlay got it.
+
+Validation on the build worker. A dialog timed to open around the click, under load: 15 of
+78 clicks went to the dialog before, 0 of 108 now. The workflow test with the dialog
+opening as the pointer arrives: 8 of 8 failed before, 0 of 8 now. A new test does the same
+for `click` and `fill` on a small page. Clicks that navigate, close the tab, or open a
+popup, alert or confirm reply as before. Full suite: see the pull request.
 
 ## 2026-12-23 — Destroy waits for a killed supervisor to finish exiting
 
@@ -38,6 +61,19 @@ Validation on the build worker, old and new code at the same time, 14 copies of 
 and 14 busy loops each: 14 of 600 runs failed before, 0 of 600 after. A new test holds the
 guardian still while `destroy` asks: 14 of 14 fail on the old code, 60 of 60 pass now.
 Full suite: see the pull request.
+
+## 2026-12-23 — Checks keeps the logs of failed Firefox tests
+
+In Checks run 51181815355 (Ubuntu, first attempt) a browser test found no Firefox right
+after `start`, and nothing was kept to say why: only the runtime tests copied their files
+to the uploaded directory. With these logs the cause showed at once in a reproduction:
+the exit code was null and Firefox's log empty, so it was still starting. The browser, frame, settling, download and save tests,
+and the modules that reuse the browser fixture, now leave the session and application
+logs, the applications' exit codes and the names of any crash dumps there. No profile,
+page, screenshot or dump. The upload still happens only when a test fails.
+
+Validation on the build worker: 30 Firefox tests left 604 KB in total, with Firefox's own
+output and its exit code; no file contained the words token, secret or password.
 
 ## 2026-12-23 — The README followed by a first-time user, on 0.2.0 from PyPI
 
@@ -62,6 +98,20 @@ and an agent's own task in Claude Code (needs an account; MCP calls came from th
 SDK). On Arch, the `nix` package failed with "/nix/store: No such file or directory"
 just after its daemon was enabled; not investigated, and not our packaging.
 
+## 2026-12-23 — The dataset test lets a saved dialog close by itself
+
+One of two causes found for "element not found" in `test_dataset_workflow` under load; the
+other is in the bridge's click and has its own change. This one is the test's. After the
+helper is killed with a save in flight, the driver looks for a leftover dialog and clicks
+its Cancel. The save can return in between and close the dialog, and the bridge rightly
+refuses the click ("The element changed while it was looked up" or "No visible element
+matches"). The driver now accepts a refused click if the button is gone, and still fails
+if it is there. An uncertain delivery is never accepted.
+
+Seen once with the test unmodified except for a varied modal delay, under load. With the
+gap forced (saves of 2 s, the killed helper's last wait left out, 2.5 s between look and
+click) the old driver failed 6 of 8 runs and the new one 0 of 8. No product code changed.
+
 ## 2026-12-23 — Alt and a letter opens the right menu in GTK 3
 
 Two agents in the application-testing trial saw Alt+E and Alt+S open Mousepad's File menu.
@@ -79,6 +129,26 @@ the agent moved it elsewhere; USAGE.md says to move it there first.
 
 Validation: `tests/test_alt_menus.py` with a real Mousepad, chords and a held Alt; both
 tests fail on the old code. Full suite and Checks matrix: see the pull request.
+## 2026-12-23 — A browser action waits for a Firefox that is still starting
+
+This is the cause of Checks run 51181815355, attempt 1 (Ubuntu): "No bridged Firefox" in
+`test_browser` right after `start`. The entry below on Firefox that ended had assumed a
+crash. Firefox had not ended. It was the job's first Firefox, from a cold disk; that test
+takes 6 to 34 s in ten Checks runs and about 4 s later in a job. `start` gave up after
+30 s with an uncertain reply, which the test does not look at, and the next action then
+said to use `start` first. Doing so would have launched a second Firefox.
+
+An action, or another `start`, now waits up to 30 s more for the Firefox that `start`
+launched and that is still running. The 30 s are unchanged, so no request takes longer
+than before and a person can still take control during the added wait.
+
+Validation on the build worker, in Ubuntu 24.04 with Mozilla's Firefox and labwc 0.7.1,
+its files dropped from the page cache before each run, beside disk and CPU load: the CI
+test failed 4 of 4 on the old code with CI's exact message (Firefox alive, its log empty)
+and passed 4 of 4 now. A new test puts 33 s before a real Firefox. A cold start of more
+than 60 s would still fail, now with a message that says it is still starting.
+Full suite: see the pull request.
+
 ## 2026-12-23 — A browser action says that Firefox ended
 
 One Checks run (Ubuntu, #288) failed with "No bridged Firefox" right after a successful

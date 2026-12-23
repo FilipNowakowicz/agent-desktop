@@ -7,6 +7,9 @@ version may change commands, tool arguments or replies.
 
 - **Fixed:** on pages that scroll smoothly, `desktop_browser` refused to click or fill
   elements outside the visible part as `off-screen`.
+- **Fixed:** a `desktop_browser` click or fill could press a dialog that opened just as the
+  click was sent, for example its "Sign out" instead of the button below. Such a click
+  is now stopped before the page receives it and refused with `covered:`.
 - **Fixed:** `destroy` could fail with "Session unavailable" when the session's processes
   had just been killed and were still exiting. It now waits for them and cleans up.
 - **Fixed:** Alt and a letter opened the File menu instead of the right one in GTK 3
@@ -18,6 +21,9 @@ version may change commands, tool arguments or replies.
   value instead of its name, or the reverse for `text`, and which argument to use.
 - `desktop_browser` says when its Firefox has ended, with the exit code, instead of only
   that none is running.
+- **Fixed:** when Firefox needed more than 30 s to start, the next `desktop_browser` action
+  said that none was running, and another `start` launched a second one. Both now wait
+  for the one that is starting.
 
 ## 0.2.0 - 2026-12-22
 

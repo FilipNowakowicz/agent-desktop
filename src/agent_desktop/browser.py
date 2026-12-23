@@ -218,6 +218,10 @@ class BrowserError(RuntimeError):
     pass
 
 
+class ClickStopped(BrowserError):
+    """The click reached something else first, and the page never received it."""
+
+
 class Interrupted(RuntimeError):
     """A command was sent, then its wait for a reply was given up."""
 
@@ -304,6 +308,38 @@ CLICK_POINT = """(e) => {
   e.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
   return null;
 }"""
+
+
+# Watch the next click on e. A modal can open between UNCOVERED and the click. The
+# first press decides: if it lands on something else (the same rules as UNCOVERED),
+# the whole click is kept from the page. finish() ends the watch and says whether
+# that happened; the timer ends it if finish() never comes.
+WATCH_CLICK = """(e) => {
+  const KEY = Symbol.for("agent-desktop.click");
+  window[KEY]?.finish();
+  const kinds = ["pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+  let stopped = null;
+  const own = (path) => {
+    const hit = path[0];
+    return path.includes(e) || (e.control && path.includes(e.control))
+      || hit.closest?.("label")?.control === e || (hit.shadowRoot && hit.contains(e));
+  };
+  const watch = (event) => {
+    if (!event.isTrusted) return;
+    if (stopped === null) stopped = !own(event.composedPath());
+    if (stopped) { event.preventDefault(); event.stopImmediatePropagation(); }
+  };
+  const finish = () => {
+    clearTimeout(timer);
+    for (const kind of kinds) window.removeEventListener(kind, watch, true);
+    delete window[KEY];
+    return stopped === true;
+  };
+  const timer = setTimeout(finish, 5000);
+  for (const kind of kinds) window.addEventListener(kind, watch, true);
+  window[KEY] = {finish};
+}"""
+CLICK_STOPPED = "() => window[Symbol.for('agent-desktop.click')]?.finish() ?? false"
 
 
 def cover_text(cover):
@@ -891,6 +927,7 @@ class Browser:
             [element],
             context,
         )
+        self.call(WATCH_CLICK, [element], context)
         self.command(
             "input.performActions",
             {
@@ -913,6 +950,22 @@ class Browser:
                     }
                 ],
             },
+        )
+        try:
+            stopped = remote_value(self.call(CLICK_STOPPED, [], context))
+        except (BrowserError, TimeoutError):
+            return  # the click left the document, and the watch went with it
+        if stopped is not True:
+            return
+        what = "covered: something else was where the click landed"
+        try:
+            self.uncovered(context, element)
+        except BrowserError as error:
+            what = str(error).split("; nothing was sent")[0]
+        raise ClickStopped(
+            f"{what}; it opened just as the click was sent, and the click was "
+            "stopped before the page received it. Dismiss or handle what covers "
+            "it, then try again"
         )
 
     def keys(self, context, text, select_all=False):

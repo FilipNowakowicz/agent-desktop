@@ -20,7 +20,8 @@ Seen with real Firefox 153 ESR and 162 and a server that closes the connection a
 In the first case Firefox reports both the announced length and the bytes received, so
 they are compared, and `to_file` is not written. In the second nothing distinguishes a
 cut-off from the normal end, so the receipt says that instead of guessing. The same holds
-for a PDF saved from the viewer.
+for a PDF saved from the viewer. A PDF shorter than announced is not saved: the viewer
+waits for the rest until the timeout, as before.
 
 Not changed: when Firefox cancels a transfer, `download` still waits for its timeout and
 then says that no download started.

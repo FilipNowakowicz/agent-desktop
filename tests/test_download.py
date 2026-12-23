@@ -488,8 +488,9 @@ class RealFirefoxDownloadTests(unittest.TestCase):
                 receipt = self.browser("download", url=f"{self.base}/raw-{path}")
                 self.assertTrue(receipt["from_viewer"])
                 self.assertEqual("completeness" not in receipt, known, receipt)
-        with self.assertRaisesRegex(core.DesktopError, "cut off: .*nothing was saved"):
-            self.browser("download", url=f"{self.base}/raw-1.0-short-pdf")
+        # The viewer waits for the missing bytes, so this ends by the timeout.
+        with self.assertRaisesRegex(core.DesktopError, "nothing was saved"):
+            self.browser("download", url=f"{self.base}/raw-1.0-short-pdf", timeout=5)
 
     def test_a_pdf_the_viewer_shows_is_saved_as_the_original_bytes(self):
         digest = hashlib.sha256(PDF).hexdigest()

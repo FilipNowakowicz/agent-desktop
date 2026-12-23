@@ -5,6 +5,24 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Destroy waits for a killed supervisor to finish exiting
+
+`test_destroy_recovers_session_without_supervisors` failed once with "connection refused"
+beside a second suite. The product was wrong, not the test. The worker was gone, so the
+request was refused, but the guardian was still alive for a moment and `destroy` then
+raised instead of recovering. In all 16 cases recorded under load, the guardian had its
+SIGKILL pending (`ShdPnd`) and had not been scheduled yet. The same happens when only the
+worker dies and the guardian is still cleaning up.
+
+When nobody listens on the socket, `destroy` now waits for both to exit, within the 15 s
+it already allows for a normal stop, and then recovers. A worker that listens but does
+not answer is still reported at once.
+
+Validation on the build worker, old and new code at the same time, 14 copies of the test
+and 14 busy loops each: 14 of 600 runs failed before, 0 of 600 after. A new test holds the
+guardian still while `destroy` asks: 14 of 14 fail on the old code, 60 of 60 pass now.
+Full suite: see the pull request.
+
 ## 2026-12-23 — The README followed by a first-time user, on 0.2.0 from PyPI
 
 Clean cloud images in QEMU/KVM on the build worker, not containers: Ubuntu 24.04.5,

@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -1013,6 +1014,22 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(result["recovered"])
         self.assertTrue(result["runtime_removed"])
         wait_for(lambda: not running(compositor), timeout=5)
+        self.assertEqual(owned_processes(info["token"]), [])
+        self.assertEqual(core.manifest(session)["status"], "stopped")
+
+    def test_destroy_while_the_guardian_cleans_up_after_the_worker(self):
+        session = self.new_session()
+        info = core.manifest(session)
+        # Held still, the guardian is certain to be alive when destroy asks.
+        os.kill(info["guardian_pid"], signal.SIGSTOP)
+        os.kill(info["worker_pid"], signal.SIGKILL)
+        wait_for(lambda: not running(info["worker_pid"]))
+        resume = threading.Timer(1, os.kill, (info["guardian_pid"], signal.SIGCONT))
+        resume.start()
+        self.addCleanup(resume.join)
+        result = core.destroy(session)
+        self.assertEqual(result["status"], "stopped")
+        self.assertTrue(result["runtime_removed"])
         self.assertEqual(owned_processes(info["token"]), [])
         self.assertEqual(core.manifest(session)["status"], "stopped")
 

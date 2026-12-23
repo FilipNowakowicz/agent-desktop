@@ -866,7 +866,8 @@ class Browser:
 
         failure is None unless Firefox shows its own error page instead of the
         site's: then it is that page's code and message. The start time tells
-        two documents apart. (None, None) when the page can't be read.
+        two documents apart. Best effort: (None, None) when the page can't be
+        read, and a page whose scripts hang costs 2 seconds, not the action.
         """
         try:
             uri, start = json.loads(
@@ -880,10 +881,11 @@ class Browser:
                             "target": {"context": context, "sandbox": SANDBOX},
                             "awaitPromise": False,
                         },
+                        timeout=2,
                     )
                 )
             )
-        except (BrowserError, TypeError, ValueError):
+        except Exception:
             return None, None
         if not uri.startswith(("about:neterror", "about:certerror")):
             return None, start

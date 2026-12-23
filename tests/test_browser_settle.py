@@ -156,6 +156,24 @@ class SettleTakeTests(unittest.TestCase):
         self.assertLess(time.monotonic() - began, 2)
 
 
+class NavigateTests(unittest.TestCase):
+    def test_a_page_that_hangs_does_not_keep_the_next_url_from_opening(self):
+        bridge = Browser.__new__(Browser)
+        sent = []
+
+        def command(method, params, timeout=30, interrupt=None):
+            sent.append((method, timeout))
+            if method == "script.callFunction":
+                raise TimeoutError("Firefox did not answer")
+            return {}
+
+        bridge.command = command
+        bridge.navigate("context", "https://example.test/")
+        self.assertEqual(
+            sent, [("script.callFunction", 2), ("browsingContext.navigate", 60)]
+        )
+
+
 class ChallengeDetectorTests(unittest.TestCase):
     def reason(self, title="Page", text="", ids=()):
         return page_browser.challenge_reason(title, text, list(ids))

@@ -5,6 +5,29 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — The README followed by a first-time user, on 0.2.0 from PyPI
+
+Clean cloud images in QEMU/KVM on the build worker, not containers: Ubuntu 24.04.5,
+Fedora 44 and 45 (SELinux enforcing) and Arch. Each step was typed as the README has it.
+`uv tool install`, the Ubuntu script, Mozilla's Firefox, the quick start, `claude mcp
+add` (`claude mcp list`: connected) and `doctor --smoke` worked. So did the Nix runtime
+on Ubuntu, with the README's extra flags. Problems found:
+
+- Fedora and Arch had a table of tools but no package names. `xwayland` is not a package
+  on either, nor `dbus-daemon` on Arch. The README and INSTALL.md now have the commands.
+- Xwayland was called optional, but Fedora 44's labwc 0.9.6 does not start without it.
+- A file saved to `~` in a session was gone after `destroy`: that home is private. The
+  README did not say so.
+- No uninstall steps. A session left running outlives `uv tool uninstall`; reinstalling
+  and `destroy` stops it.
+- The user guide began with `uv sync`, which fails outside a checkout.
+- INSTALL.md said clipboard clearing needs wl-clipboard. The runtime does it itself.
+
+Not tried: `view`, `take`, visible mode (no desktop in these images), X11 applications,
+and an agent's own task in Claude Code (needs an account; MCP calls came from the Python
+SDK). On Arch, the `nix` package failed with "/nix/store: No such file or directory"
+just after its daemon was enabled; not investigated, and not our packaging.
+
 ## 2026-12-23 — Alt and a letter opens the right menu in GTK 3
 
 Two agents in the application-testing trial saw Alt+E and Alt+S open Mousepad's File menu.
@@ -840,7 +863,6 @@ Still not covered without the scope:
 - A process started after they die whose parent exits, when it shares no group or session with a recorded process that still runs. For example, a recorded process forks, the child calls `setsid` and the recorded process exits.
 - The guardian killed long before the worker: the record stops at the guardian's death.
 - Nothing escapes the scope this way, except a process that moves itself to another unit.
-
 
 ## 2026-11-25 — Refresh the project plan; cookie files may stay for a long job
 

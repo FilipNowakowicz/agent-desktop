@@ -5,6 +5,26 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — `to_file` keeps an existing file until the new one is whole
+
+Four ways to lose a file, all reproduced:
+
+- `download` to another filesystem that filled up left part of the file at `to_file`, and
+  with `overwrite` the old file was gone.
+- A file that appeared at `to_file` during a download was replaced without `overwrite`.
+- `download` with `overwrite` onto a folder put the file inside and set the folder to 0600,
+  which closes it.
+- `send` with `overwrite` emptied the old file first, and on a full disk removed it.
+
+Both now write beside the destination and rename. A folder is refused before the download
+starts. If the move fails, the error names the complete file in `~/Downloads`. `send`
+through a symbolic link is still refused. New: `send` with `overwrite` needs a folder it
+can write to, and gives the file a new inode.
+
+Validation: four new tests in `tests/test_download.py` and `tests/test_send_cookies.py`
+fail on the old code. The full disk was first seen on a 64 KB tmpfs; the tests use a file
+size limit. Full suite: see the pull request.
+
 ## 2026-12-23 — Usage review for 12-17 to 12-23
 
 [Report](../trials/2026-12-23-app-tests-and-account-pages.md): 183 calls in 8 transcripts

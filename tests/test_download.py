@@ -1,10 +1,12 @@
 """Browser downloads return a receipt instead of leaving agents to poll Downloads."""
 
+import errno
 import functools
 import hashlib
 import http.server
 import json
 import os
+import resource
 import shutil
 import stat
 import tempfile
@@ -146,6 +148,63 @@ class DownloadTests(unittest.TestCase):
         self.assertFalse((self.home / "Downloads/notes.pdf").exists())
         with self.assertRaisesRegex(ValueError, "exists; pass overwrite"):
             self.download(worker, to_file="course/week1/notes.pdf")
+
+    def test_a_file_that_appears_meanwhile_is_kept(self):
+        target = self.home / "report.pdf"
+
+        def run(folder, page):
+            target.write_text("the person's work")
+            like_firefox("notes.pdf")(folder, page)
+
+        with self.assertRaisesRegex(ValueError, "exists; pass overwrite"):
+            self.download(fake_worker(self.home, run), to_file=str(target))
+        self.assertEqual(target.read_text(), "the person's work")
+        # The download is not lost either.
+        self.assertEqual((self.home / "Downloads/notes.pdf").read_bytes(), BODY)
+
+    def test_a_folder_is_not_a_destination(self):
+        folder = self.home / "course"
+        folder.mkdir(mode=0o755)
+        mode = folder.stat().st_mode
+        with self.assertRaisesRegex(ValueError, "is a folder"):
+            self.download(
+                fake_worker(self.home, like_firefox("notes.pdf")),
+                to_file="course",
+                overwrite=True,
+            )
+        self.assertEqual(folder.stat().st_mode, mode)
+        self.assertEqual(os.listdir(folder), [])
+
+    def test_a_copy_that_does_not_fit_keeps_the_old_file(self):
+        target = self.home / "out" / "notes.pdf"
+        target.parent.mkdir()
+        target.write_text("last week's notes")
+        real = {"rename": os.rename, "replace": os.replace}
+
+        def across(name):
+            # The destination is on another filesystem, which is nearly full.
+            def run(source, destination, **kwargs):
+                if Path(source).parent != Path(destination).parent:
+                    resource.setrlimit(resource.RLIMIT_FSIZE, (1000, limit[1]))
+                    raise OSError(errno.EXDEV, "Invalid cross-device link")
+                return real[name](source, destination, **kwargs)
+
+            return mock.patch(f"os.{name}", run)
+
+        limit = resource.getrlimit(resource.RLIMIT_FSIZE)
+        try:
+            with across("rename"), across("replace"):
+                with self.assertRaisesRegex(ValueError, "too large"):
+                    self.download(
+                        fake_worker(self.home, like_firefox("notes.pdf")),
+                        to_file=str(target),
+                        overwrite=True,
+                    )
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, limit)
+        self.assertEqual(target.read_bytes(), b"last week's notes")
+        self.assertEqual(os.listdir(target.parent), ["notes.pdf"])
+        self.assertEqual((self.home / "Downloads/notes.pdf").read_bytes(), BODY)
 
     def test_a_page_instead_of_a_download_is_reported(self):
         def login(folder, page):

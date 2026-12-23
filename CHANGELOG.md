@@ -12,6 +12,8 @@ version may change commands, tool arguments or replies.
   ends for one minute.
 - A failed `element` wait or `expect` says when the words are in an element's text or
   value instead of its name, or the reverse for `text`, and which argument to use.
+- `desktop_browser` says when its Firefox has ended, with the exit code, instead of only
+  that none is running.
 
 ## 0.2.0 - 2026-12-22
 

@@ -317,7 +317,11 @@ class FirefoxRestartTests(LifecycleCase):
             timeout=15,
         )
         self.assertEqual(core.request(session, "status")["status"], "ready")
-        with self.assertRaisesRegex(core.DesktopError, "No bridged Firefox"):
+        with self.assertRaisesRegex(
+            core.DesktopError,
+            r"No bridged Firefox: it ended with exit code -?\d+, \d+ s ago; "
+            r'use action \\?"start\\?" again',
+        ):
             self.browser("tabs")
         self.assert_unrelated_running()
 
@@ -775,7 +779,9 @@ class UpgradeTests(LifecycleCase):
         # a request would otherwise import on first use.
         self.assertEqual(core.request(session, "status", CLIENT)["status"], "ready")
         core.request(session, "screenshot", CLIENT)
-        with self.assertRaisesRegex(core.DesktopError, "No bridged Firefox"):
+        with self.assertRaisesRegex(
+            core.DesktopError, r'No bridged Firefox; use action \\?"start\\?" first'
+        ):
             core.request(session, "browser", CLIENT, action="tabs")
         self.assertEqual(core.request(session, "status", CLIENT)["status"], "ready")
         statuses = {s["session"]: s["status"] for s in core.sessions()}

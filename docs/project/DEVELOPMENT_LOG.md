@@ -22,6 +22,16 @@ the agent moved it elsewhere; USAGE.md says to move it there first.
 
 Validation: `tests/test_alt_menus.py` with a real Mousepad, chords and a held Alt; both
 tests fail on the old code. Full suite and Checks matrix: see the pull request.
+## 2026-12-23 — A browser action says that Firefox ended
+
+One Checks run (Ubuntu, #288) failed with "No bridged Firefox" right after a successful
+`start`. An agent reading that would think it had forgotten `start`. The error now says
+that Firefox ended, with its exit code and how long ago, and to `start` again. The wording
+without an earlier Firefox is unchanged, and so is a Firefox that the session quit itself.
+Why Firefox ended in that run is still unknown: CI keeps no log of it.
+
+Validation: `tests/test_lifecycle.py` ends a real Firefox and reads the error; it fails on
+the old code. Full suite: see the pull request.
 
 ## 2026-12-22 — The window list names applications that have ended
 

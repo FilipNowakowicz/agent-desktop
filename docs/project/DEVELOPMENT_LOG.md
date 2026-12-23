@@ -111,7 +111,7 @@ Validation: each bug checked by hand in both versions first. The CI example ran 
 from a temporary workflow on this branch, since removed: it failed on Python 3.14.6 and
 passed on 3.14.7. The desktop suite was not run.
 
-Open: Alt+E and Alt+S open Mousepad's File menu in a private desktop. Not tested: an
+Alt+E and Alt+S opened Mousepad's File menu; fixed since (see above). Not tested: an
 agent inside CI, open-ended requests, Electron.
 
 ## 2026-12-22 — 0.2.0 prepared, first version for PyPI

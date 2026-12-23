@@ -52,8 +52,10 @@ Cost is the client's own estimate. The answers are in
 [`evidence/app-testing-records.jsonl`](../evidence/app-testing-records.jsonl).
 
 One thing got in the way: in Mousepad, Alt+E and Alt+S opened the File menu instead of
-Edit and Search. Both Mousepad agents met this and used F10 and the arrow keys. The cause is not
-known, so do not take this as a bug in the application you test.
+Edit and Search. Both Mousepad agents met this and used F10 and the arrow keys. It is not a
+bug in Mousepad: in 0.2.0, GTK 3 applications do this until the pointer has been in their
+window. With 0.2.0, move the pointer over the window first. Later versions do it at the
+first Alt key.
 
 ## Check it in CI
 

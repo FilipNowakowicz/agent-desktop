@@ -25,6 +25,16 @@ Validation: new tests in `tests/test_profiles.py` (all four combinations) and
 databases that headless Firefox 140 ESR (seconds, schema 15), 153 ESR and 162 (both
 milliseconds, schema 17) wrote. No import was opened in an older Firefox. Full suite: see
 the pull request.
+## 2026-12-23 — `wait` finds `~/` files in a session with a profile
+
+`desktop_wait` and `expect` with `file="~/..."` looked in the session's own directory.
+With a profile the home is the profile's, so the file was never found and the wait
+always timed out. An old file in the session's directory could also satisfy it. The
+checks of durable jobs and `home()` in scripts were right; all three now share one
+function.
+
+Validation: a new test in `tests/test_wait.py` fails on the old code. Full suite: see the
+pull request.
 
 ## 2026-12-23 — A full disk does not end a session at hand-back
 

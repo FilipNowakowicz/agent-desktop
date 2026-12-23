@@ -5,6 +5,69 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A full disk does not end a session at hand-back
+
+Found by a search for bugs that cost the person most. Taking and returning control write
+`session.json`. With the disk full, closing the viewer ended the whole session as `failed`,
+with everything open in it. A `take` failed but left control with the person and no viewer
+open, so the agent was refused until a `release`.
+
+The worker's own state decides who has control. A record that cannot be written is now
+noted in the log and written again once there is room; until then `list` and `events` show
+the old state. A log line that cannot be written is dropped.
+
+Validation: three tests in `tests/test_release_profiles.py` fail on the old code. Also a
+real session on a full 3 MB tmpfs: it failed before; now control returns and it stays
+ready. Other writes on a full disk (screenshots, a launch) still fail with an error. Full
+suite: see the pull request.
+## 2026-12-23 — A person takes control during a download
+
+`take` waited behind `download` until the transfer ended, up to 10 minutes, while the
+`take` command itself gives up after 35 s. The work of 2026-11-19 on long steps covered
+`open`, `send` and `type`, not `download`.
+
+The wait now ends within about 0.1 s of a take. The reply is `uncertain` and `interrupted`:
+Firefox continues the transfer, so the agent must look in `~/Downloads` first. For a login,
+Firefox is restarted and the transfer ends. Reading a PDF out of the viewer also stops, and
+then nothing is saved.
+
+Validation: a new test in `tests/test_takeover_long_steps.py` with real Firefox. Take was
+acknowledged after 6.32 s on the old code (the whole transfer) and 0.13 s now. The PDF case
+has a test without a desktop only. Full suite: see the pull request.
+## 2026-12-23 — `to_file` keeps an existing file until the new one is whole
+
+Four ways to lose a file, all reproduced:
+
+- `download` to another filesystem that filled up left part of the file at `to_file`, and
+  with `overwrite` the old file was gone.
+- A file that appeared at `to_file` during a download was replaced without `overwrite`.
+- `download` with `overwrite` onto a folder put the file inside and set the folder to 0600,
+  which closes it.
+- `send` with `overwrite` emptied the old file first, and on a full disk removed it.
+
+Both now write beside the destination and rename. A folder is refused before the download
+starts. If the move fails, the error names the complete file in `~/Downloads`. `send`
+through a symbolic link is still refused. New: `send` with `overwrite` needs a folder it
+can write to, and gives the file a new inode.
+
+Validation: four new tests in `tests/test_download.py` and `tests/test_send_cookies.py`
+fail on the old code. The full disk was first seen on a 64 KB tmpfs; the tests use a file
+size limit. Full suite: see the pull request.
+## 2026-12-23 — Changing a profile first stops an abandoned session
+
+When both supervisors of a session are killed, its applications keep running and the
+profile's lock is free. `create` stops them first, but `delete-profile`, `forget-site` and
+`import-cookies` did not. With a real Firefox, `delete-profile` replied `deleted: true`
+while Firefox ran on, and the profile's folder was there again 2 s later; `forget-site`
+failed with "database is locked".
+
+All three now recover the abandoned session first, as `create` does, while they hold the
+profile's lock. If that fails, nothing is changed. `site-cookies` only reads and stops
+nothing.
+
+Validation: a new test in `tests/test_profiles.py` kills both supervisors of a session
+whose application keeps writing to the profile; all three cases fail on the old code.
+Full suite: see the pull request.
 ## 2026-12-23 — A long request does not cost its client the lease
 
 The lease was renewed when a request arrived, not when it ended. A request longer than the

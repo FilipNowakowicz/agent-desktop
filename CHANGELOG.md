@@ -3,6 +3,21 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- **Fixed:** `to_file` could lose an existing file, or leave part of one, when the disk
+  filled up during a `download` or a `send` with `overwrite`; a file that appeared
+  meanwhile was replaced without `overwrite`. The old file now stays until the new one is
+  complete.
+- **Fixed:** `delete-profile`, `forget-site` and `import-cookies` left the applications of
+  a crashed session running, and its Firefox could bring back a deleted profile or login.
+  They now stop those applications first.
+- **Fixed:** on a full disk, returning control to the agent ended the session, and a take
+  could leave control with a person who had no viewer.
+- **Fixed:** taking control waited for a running `download`, up to 10 minutes.
+- **Fixed:** a request longer than the controller lease (60 s) let a second client take
+  control before the first was done.
+
 ## 0.2.1 - 2026-12-23
 
 - **Changed:** `desktop_status` without a session lists only the 10 newest sessions that

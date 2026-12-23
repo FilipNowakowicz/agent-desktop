@@ -408,15 +408,17 @@ would, and waits until Firefox has finished writing the file (`timeout`, default
 120 s, up to 600). The tab keeps its page. The reply is a receipt: the file's `name`,
 its path (`file`, in the session's `~/Downloads`), `bytes`, `sha256` and `seconds`.
 With `to_file`, the file is moved there as 0600 (relative paths are in the session
-home; `overwrite` replaces an existing file). The URL is not repeated in the reply,
+home; `overwrite` replaces an existing file, once the new one is complete). If the move
+fails, the error names the complete file in `~/Downloads`. The URL is not repeated in the reply,
 since download links often carry a signed query.
 
 The download is recognised as the one new file in `~/Downloads` with no `.part`
 file beside it and a stable size, so start downloads one at a time. If the URL loads a
 page instead (a login redirect, or another type Firefox shows itself), `download` says
 so and nothing is saved. If the timeout passes mid-transfer, it says so: the transfer
-continues in the background, and the download should not be started again. Private
-sessions only.
+continues in the background, and the download should not be started again. If a person
+takes control meanwhile, the reply is `uncertain` and `interrupted`: the file may still
+arrive, so look in `~/Downloads` first. Private sessions only.
 
 A PDF that Firefox shows in its built-in viewer (served without
 `Content-Disposition: attachment`) is saved too: `download` copies the viewer's copy
@@ -455,7 +457,8 @@ removed. `to_file` creates a new 0600 file (relative and `~/` paths must stay in
 the session home, and missing folders inside it are created 0700, as are up to
 three missing levels of an absolute path without `..` inside a folder of yours
 that neither your group nor others can write to, such as an agent's scratch
-folder; `overwrite` replaces an existing one). `to_command` runs in the session
+folder; `overwrite` replaces an existing one, which stays as it was if the new value
+cannot be written). `to_command` runs in the session
 with the value on stdin, and its output is discarded, since a command could print
 its input. The reply carries only `bytes`, `sha256`, the `exit_status` and
 `bytes_written` (how much of the value went to its stdin) for a
@@ -1255,7 +1258,8 @@ uv run agent-desktop site-cookies cloud --site google.com
 applications may offer to restore a crashed session. If both of that session's
 supervisors were killed (`abandoned`), the next `create` on the profile first
 stops the old session's processes by token, as `destroy` would, so they cannot
-keep writing to the profile.
+keep writing to the profile. `delete-profile`, `forget-site` and `import-cookies`
+do the same.
 
 Each session has private display sockets, D-Bus, configuration and application
 profiles. The session supervisor is a child subreaper and starts the private bus

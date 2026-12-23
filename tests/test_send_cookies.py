@@ -81,6 +81,29 @@ class CookieExportTests(unittest.TestCase):
             resource.setrlimit(resource.RLIMIT_FSIZE, old)
         self.assertFalse((self.home / "c.txt").exists())
 
+    def test_overwrite_keeps_the_old_file_until_the_new_one_is_whole(self):
+        path = self.home / "c.txt"
+        path.write_text("the only copy of a key")
+        request = {
+            "source": "cookies",
+            "site": "uni.example",
+            "to_file": "c.txt",
+            "overwrite": True,
+        }
+        old = resource.getrlimit(resource.RLIMIT_FSIZE)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (40, old[1]))
+        try:
+            with self.assertRaisesRegex(ValueError, "is unchanged"):
+                self.worker().send_secret(request, TARGET)
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, old)
+        self.assertEqual(path.read_text(), "the only copy of a key")
+        self.assertEqual(os.listdir(self.home), ["c.txt"])
+        self.worker().send_secret(request, TARGET)
+        self.assertIn("persistent-SECRET", path.read_text())
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(os.listdir(self.home), ["c.txt"])
+
     def test_bad_sites_and_empty_jars_are_refused(self):
         for site in (None, "", "uni", "a b.example", "*.example"):
             with self.assertRaisesRegex(ValueError, "needs site"):

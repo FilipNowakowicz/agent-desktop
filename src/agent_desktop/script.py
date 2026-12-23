@@ -7,7 +7,6 @@ wait that is not met, raises and stops the script.
 """
 
 import os
-from pathlib import Path
 
 from . import core, script_jobs
 
@@ -53,8 +52,7 @@ def request(operation, **arguments):
 
 def home():
     """The session's home directory, for reading the files a task produces."""
-    info = core.manifest(SESSION)
-    return Path(info.get("home") or core.session_path(SESSION) / "home")
+    return core.session_home(SESSION)
 
 
 def launch(argv, cwd=None):

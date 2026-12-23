@@ -690,6 +690,48 @@ SECRET_BYTES = 64 * 1024
 SECRET_SHORT = 16  # send describes a shorter value only by its size
 SECRET_COMMAND_SECONDS = 60
 SAVE_BYTES = 8 * 1024 * 1024  # under the 16 MiB BiDi message limit
+NOT_SEEN = (
+    "unknown: Firefox did not report the server's response, so the length could "
+    "not be checked"
+)
+LENGTH_UNKNOWN = (
+    "unknown: the server gave no length and marked the end by closing the "
+    "connection. A transfer that was cut off looks the same, also to Firefox. "
+    "Check that the file opens, or compare its size or checksum with the source"
+)
+
+
+class CutOff(ValueError):
+    """Fewer bytes arrived than the server announced."""
+
+
+def completeness(response, size):
+    """What the server's response says about a finished transfer of `size` bytes:
+    None when it is complete, else why that cannot be told. Raises CutOff.
+
+    Firefox itself fails a short HTTP/1.1 or HTTP/2 transfer, but takes the end
+    of an HTTP/1.0 one for the end of the file, whatever Content-Length said.
+    """
+    if response is None:
+        return NOT_SEEN
+    headers = {
+        h["name"].lower(): str(h.get("value", {}).get("value", "")).strip().lower()
+        for h in response.get("headers", [])
+    }
+    declared = headers.get("content-length", "")
+    if re.fullmatch(r"[0-9]+", declared):
+        if headers.get("content-encoding", "identity") != "identity":
+            # The length is of the compressed bytes; a cached reply has no count.
+            size = None if response.get("fromCache") else response.get("bodySize")
+        if size is not None and size < int(declared):
+            raise CutOff(f"The transfer was cut off: {size} of {declared} bytes came")
+        return None
+    closed = str(response.get("protocol", "")).lower().startswith("http/1")
+    if closed and "transfer-encoding" not in headers:
+        return LENGTH_UNKNOWN
+    return None
+
+
 DOWNLOAD_SECONDS = 120  # default wait for a download to finish
 DOWNLOAD_MAX_SECONDS = 600
 DOWNLOAD_PAGE_SECONDS = 5  # no download by then and a page loaded: not a download
@@ -2563,6 +2605,7 @@ class Worker:
         # The page's realm: a PDF viewer only counts once a new document has
         # replaced it, never the one showing before the navigation.
         old_realm = self.pdf_viewer(bridge, context, realm=True)
+        bridge.documents.pop(context, None)
         try:
             bridge.command(
                 "browsingContext.navigate",
@@ -2650,6 +2693,18 @@ class Worker:
             for block in iter(lambda: file.read(1 << 20), b""):
                 digest.update(block)
         size = path.stat().st_size
+        try:
+            bridge.command("session.status", {})  # reads the events sent so far
+        except (browser.BrowserError, TimeoutError):
+            pass
+        try:
+            unknown = completeness(bridge.documents.get(context), size)
+        except CutOff as error:
+            raise ValueError(
+                f"{error}. The partial file is {path}"
+                + ("; nothing was written to to_file" if destination else "")
+                + ". Download it again"
+            ) from None
         if destination is not None:
             try:
                 place_file(path, destination, request.get("overwrite") is True)
@@ -2665,6 +2720,7 @@ class Worker:
             "file": str(path),
             "bytes": size,
             "sha256": digest.hexdigest(),
+            **({"completeness": unknown} if unknown else {}),
             "seconds": round(time.monotonic() - started, 1),
             "context": context,
         }
@@ -2775,13 +2831,26 @@ class Worker:
                     f"The PDF is {size} bytes, over {PDF_BYTES}; nothing was saved. "
                     'Use send source="cookies" with curl for it'
                 )
+            shown = self.page_state(bridge, context).get("url") or ""
+            unknown = None
+            if re.match(r"https?://", shown, re.I):  # not a blob: the page made it
+                response = bridge.documents.get(context) or {}
+                same = response.get("url", "").partition("#")[0]
+                if same != shown.partition("#")[0]:
+                    response = None
+                try:
+                    unknown = completeness(response, size)
+                except CutOff as error:
+                    raise ValueError(
+                        f"{error}; nothing was saved. Open it again"
+                    ) from None
             name = pdf_name(
                 browser.remote_value(
                     run(
                         "() => PDFViewerApplication._contentDispositionFilename || null"
                     )
                 ),
-                self.page_state(bridge, context).get("url"),
+                shown,
             )
             if destination is None:
                 stem, index = name[:-4], 1
@@ -2847,6 +2916,7 @@ class Worker:
             "file": str(destination),
             "bytes": size,
             "sha256": digest.hexdigest(),
+            **({"completeness": unknown} if unknown else {}),
             "content_type": "application/pdf",
             "from_viewer": True,
             "seconds": round(time.monotonic() - started, 1),
@@ -3516,20 +3586,36 @@ class Worker:
     def take_requested(self):
         """A `take` is waiting behind the current request. A marker older than
         TAKE_MARKER_SECONDS was left by a client that died; it is ignored."""
+        from . import core
+
         if not self.info.get("runtime"):
             return False
+        marker = Path(self.info["runtime"]) / TAKE_REQUESTED
         try:
-            written = (Path(self.info["runtime"]) / TAKE_REQUESTED).stat().st_mtime
+            age = core.uptime() - float(marker.read_text())
+        except ValueError:
+            # Empty: just being written, or left by an earlier version's client.
+            try:
+                age = time.time() - marker.stat().st_mtime
+            except OSError:
+                return False
         except OSError:
             return False
-        return time.time() - written < TAKE_MARKER_SECONDS
+        # A negative age is a clock set back since, so the marker is not new.
+        return 0 <= age < TAKE_MARKER_SECONDS
+
+    def expired(self):
+        from . import core
+
+        left = core.host_seconds_left(self.info)
+        return left is not None and left <= 0
 
     def host_ended(self):
         """Why a host session must send nothing more, or None: it expired or was
         stopped while the current request ran."""
         if self.info.get("mode") != "host":
             return None
-        if time.time() >= self.info.get("expires_at", math.inf):
+        if self.expired():
             return "the host session expired"
         if self.stop or Path(self.info["runtime"], STOP_REQUESTED).exists():
             return "the host session was stopped"
@@ -4644,10 +4730,7 @@ class Worker:
                 Path(self.info["runtime"], TAKE_REQUESTED).unlink(missing_ok=True)
             self.save("ready", worker_pid=os.getpid(), guardian_pid=os.getppid())
             while not self.stop:
-                if (
-                    self.info.get("expires_at")
-                    and time.time() >= self.info["expires_at"]
-                ):
+                if self.expired():
                     print("Host session expired", file=sys.stderr, flush=True)
                     break
                 self.trim_logs()

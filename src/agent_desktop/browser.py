@@ -418,6 +418,8 @@ class Browser:
             # last network event, in wall-clock seconds from the events' timestamps.
             self.requests = {}
             self.network_at = {}
+            # Each context's last completed navigation response, for download.
+            self.documents = {}
             try:
                 self.command("session.new", {"capabilities": {}})
                 break
@@ -454,6 +456,8 @@ class Browser:
                 self.requests[request] = (context, at)
         else:
             self.requests.pop(request, None)
+            if params.get("navigation") is not None and "response" in params:
+                self.documents[context] = params["response"]
         self.network_at[context] = max(self.network_at.get(context, 0), at)
 
     def alive(self):

@@ -3,6 +3,21 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- **Security:** a name that is no key, such as a password sent to `desktop_key` by mistake,
+  was kept in the session's private trace, job records and errors until `prune`. It is no
+  longer recorded or repeated. Traces written before stay as they are: run `prune`.
+- **Security:** `import-cookies` between Firefox versions that store expiry differently
+  (seconds or milliseconds) could write it 1000 times too large, so a 24-hour login would
+  not expire on time. Import the site again to correct a profile.
+- **Fixed:** a host session lasted longer than approved if the computer's clock was set
+  back.
+- **Fixed:** `download` reported a file that was cut off as complete when the server used
+  HTTP/1.0. It now fails, or adds `completeness` to the receipt when the server gave no
+  length.
+- **Fixed:** `wait` with `file="~/..."` never found the file in a session with a profile.
+
 ## 0.2.2 - 2026-12-23
 
 - **Fixed:** `to_file` could lose an existing file, or leave part of one, when the disk

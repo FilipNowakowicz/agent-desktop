@@ -1,5 +1,6 @@
 """Waiting for windows and a settled screen instead of polling screenshots."""
 
+import json
 import os
 import shutil
 import signal
@@ -7,6 +8,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_runtime import CHROMIUM, wait_for
 
@@ -35,6 +37,42 @@ class ChangedBoxTests(unittest.TestCase):
             changed_box(blank, image(40, 30, [(5, 7), (12, 3), (8, 20)]), 40, 30),
             [5, 3, 8, 18],
         )
+
+
+class WaitFileTests(unittest.TestCase):
+    """`~/` in a file condition is the home the session's applications have."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="desktop-wait-file-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        environment = mock.patch.dict(
+            os.environ, {"AGENT_DESKTOP_STATE_DIR": str(self.root / "state")}
+        )
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.session = "a" * 12
+        self.own = self.root / "state" / self.session / "home"
+        self.own.mkdir(parents=True)
+
+    def waited(self, home):
+        (self.own.parent / "session.json").write_text(json.dumps({"home": home}))
+        with mock.patch.object(core, "request", return_value={}):
+            return core.wait(self.session, file="~/out.txt", contains="x", timeout=0)
+
+    def test_a_session_with_a_profile(self):
+        profile = self.root / "state/profiles/work/home"
+        profile.mkdir(parents=True)
+        (self.own / "out.txt").write_text("x")
+        self.assertFalse(self.waited(str(profile))["satisfied"])
+        (profile / "out.txt").write_text("x")
+        (self.own / "out.txt").unlink()
+        self.assertTrue(self.waited(str(profile))["satisfied"])
+
+    def test_a_session_without_a_profile(self):
+        self.assertFalse(self.waited(None)["satisfied"])
+        (self.own / "out.txt").write_text("x")
+        self.assertTrue(self.waited(None)["satisfied"])
 
 
 @unittest.skipUnless(

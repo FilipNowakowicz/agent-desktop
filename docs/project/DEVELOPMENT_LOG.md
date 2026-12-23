@@ -5,6 +5,15 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Usage review for the rest of 12-23
+
+[Report](../trials/2026-12-23-virtual-machines-and-a-console-login.md): 61 calls in 2
+transcripts, all after the morning's review. New use: operating virtual machines through a
+viewer. One defect, reproduced on `3217b9f`: after a page fails to load, `start` and `wait` run
+to their timeouts, `text` returns an empty string, and none of them says so. Proposed: report
+the failure at once, and a short note on virtual machines in the guide. Neither is done yet.
+Documentation only; no tests were run.
+
 ## 2026-12-23 — A click after typing no longer misses on pages that scroll smoothly
 
 `test_clicks_on_a_page_that_scrolls_smoothly` failed once on Ubuntu: the second of two

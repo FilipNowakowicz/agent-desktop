@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Fixed:** on pages that scroll smoothly, `desktop_browser` refused to click or fill
+  elements outside the visible part as `off-screen`.
 - **Fixed:** a `desktop_browser` click or fill could press a dialog that opened just as the
   click was sent, for example its "Sign out" instead of the button below. Such a click
   is now stopped before the page receives it and refused with `covered:`.

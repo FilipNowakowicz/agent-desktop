@@ -5,6 +5,21 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Clicks on pages that scroll smoothly
+
+From the usage review of 12-17 to 12-23. An agent reading a public page was refused four
+times in a row with "off-screen ... (a visually hidden control)", for elements that were
+visible. It spent about 15 more calls on workarounds, and got through only with a new
+session whose screen was 2400 pixels high.
+
+`click` scrolls the element to the centre and reads its position in the same script. With
+`scroll-behavior: smooth` in the page's CSS the scroll has only begun by then, so anything
+outside the viewport looked off-screen. All five `scrollIntoView` calls now ask for an
+instant scroll, which overrides the page's CSS. Not checked on the page from the review
+itself: the cause was reproduced on a small page with the same message.
+
+Validation: a new test clicks and fills on a 12,000-pixel page with smooth scrolling. It
+fails on the old code with the agent's message. Full suite: see the pull request.
 ## 2026-12-23 — A click no longer lands on a dialog that just opened
 
 `test_dataset_workflow` failed once with a page element not found, beside a second suite.

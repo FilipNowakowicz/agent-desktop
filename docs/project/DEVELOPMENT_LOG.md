@@ -5,6 +5,27 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Copied cookies expire on time between Firefox versions
+
+`cookies.sqlite` holds expiry in milliseconds from schema 17 on and in seconds before it.
+`import-cookies` wrote the unit of the person's Firefox into a profile that another
+version had created. From new to old, a 24-hour login got an expiry 1000 times too large
+and would not have ended. From old to new, cookies looked expired since 1970.
+
+Both directions now convert to the unit of the profile's own database. The unit is taken
+from the schema version alone. Until now a stored value over 10^11 meant milliseconds, but
+a year-9999 cookie in seconds is over that too; after a login handoff the kept session
+cookies then got the same 1000-fold expiry.
+
+A profile that already has such cookies is not repaired: import the site again, or use
+`forget-site`. Firefox 153 ESR already has schema 17, not only 160 as noted before.
+
+Validation: new tests in `tests/test_profiles.py` (all four combinations) and
+`tests/test_keep_session_cookies.py` fail on the old code. The unit was read from
+databases that headless Firefox 140 ESR (seconds, schema 15), 153 ESR and 162 (both
+milliseconds, schema 17) wrote. No import was opened in an older Firefox. Full suite: see
+the pull request.
+
 ## 2026-12-23 — A full disk does not end a session at hand-back
 
 Found by a search for bugs that cost the person most. Taking and returning control write

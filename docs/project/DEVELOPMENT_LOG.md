@@ -5,21 +5,35 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
-## 2026-12-23 — Changing a profile first stops an abandoned session
+## 2026-12-23 — A full disk does not end a session at hand-back
 
-When both supervisors of a session are killed, its applications keep running and the
-profile's lock is free. `create` stops them first, but `delete-profile`, `forget-site` and
-`import-cookies` did not. With a real Firefox, `delete-profile` replied `deleted: true`
-while Firefox ran on, and the profile's folder was there again 2 s later; `forget-site`
-failed with "database is locked".
+Found by a search for bugs that cost the person most. Taking and returning control write
+`session.json`. With the disk full, closing the viewer ended the whole session as `failed`,
+with everything open in it. A `take` failed but left control with the person and no viewer
+open, so the agent was refused until a `release`.
 
-All three now recover the abandoned session first, as `create` does, while they hold the
-profile's lock. If that fails, nothing is changed. `site-cookies` only reads and stops
-nothing.
+The worker's own state decides who has control. A record that cannot be written is now
+noted in the log and written again once there is room; until then `list` and `events` show
+the old state. A log line that cannot be written is dropped.
 
-Validation: a new test in `tests/test_profiles.py` kills both supervisors of a session
-whose application keeps writing to the profile; all three cases fail on the old code.
-Full suite: see the pull request.
+Validation: three tests in `tests/test_release_profiles.py` fail on the old code. Also a
+real session on a full 3 MB tmpfs: it failed before; now control returns and it stays
+ready. Other writes on a full disk (screenshots, a launch) still fail with an error. Full
+suite: see the pull request.
+## 2026-12-23 — A person takes control during a download
+
+`take` waited behind `download` until the transfer ended, up to 10 minutes, while the
+`take` command itself gives up after 35 s. The work of 2026-11-19 on long steps covered
+`open`, `send` and `type`, not `download`.
+
+The wait now ends within about 0.1 s of a take. The reply is `uncertain` and `interrupted`:
+Firefox continues the transfer, so the agent must look in `~/Downloads` first. For a login,
+Firefox is restarted and the transfer ends. Reading a PDF out of the viewer also stops, and
+then nothing is saved.
+
+Validation: a new test in `tests/test_takeover_long_steps.py` with real Firefox. Take was
+acknowledged after 6.32 s on the old code (the whole transfer) and 0.13 s now. The PDF case
+has a test without a desktop only. Full suite: see the pull request.
 ## 2026-12-23 — `to_file` keeps an existing file until the new one is whole
 
 Four ways to lose a file, all reproduced:
@@ -39,35 +53,32 @@ can write to, and gives the file a new inode.
 Validation: four new tests in `tests/test_download.py` and `tests/test_send_cookies.py`
 fail on the old code. The full disk was first seen on a 64 KB tmpfs; the tests use a file
 size limit. Full suite: see the pull request.
-## 2026-12-23 — A person takes control during a download
+## 2026-12-23 — Changing a profile first stops an abandoned session
 
-`take` waited behind `download` until the transfer ended, up to 10 minutes, while the
-`take` command itself gives up after 35 s. The work of 2026-11-19 on long steps covered
-`open`, `send` and `type`, not `download`.
+When both supervisors of a session are killed, its applications keep running and the
+profile's lock is free. `create` stops them first, but `delete-profile`, `forget-site` and
+`import-cookies` did not. With a real Firefox, `delete-profile` replied `deleted: true`
+while Firefox ran on, and the profile's folder was there again 2 s later; `forget-site`
+failed with "database is locked".
 
-The wait now ends within about 0.1 s of a take. The reply is `uncertain` and `interrupted`:
-Firefox continues the transfer, so the agent must look in `~/Downloads` first. For a login,
-Firefox is restarted and the transfer ends. Reading a PDF out of the viewer also stops, and
-then nothing is saved.
+All three now recover the abandoned session first, as `create` does, while they hold the
+profile's lock. If that fails, nothing is changed. `site-cookies` only reads and stops
+nothing.
 
-Validation: a new test in `tests/test_takeover_long_steps.py` with real Firefox. Take was
-acknowledged after 6.32 s on the old code (the whole transfer) and 0.13 s now. The PDF case
-has a test without a desktop only. Full suite: see the pull request.
-## 2026-12-23 — A full disk does not end a session at hand-back
+Validation: a new test in `tests/test_profiles.py` kills both supervisors of a session
+whose application keeps writing to the profile; all three cases fail on the old code.
+Full suite: see the pull request.
+## 2026-12-23 — A long request does not cost its client the lease
 
-Found by a search for bugs that cost the person most. Taking and returning control write
-`session.json`. With the disk full, closing the viewer ended the whole session as `failed`,
-with everything open in it. A `take` failed but left control with the person and no viewer
-open, so the agent was refused until a `release`.
+The lease was renewed when a request arrived, not when it ended. A request longer than the
+lease (60 s by default: a long download, typing or a browser batch) let it lapse while the
+holder was still at work. A second client whose request was queued behind it then took
+control, and the first was refused at its next step.
 
-The worker's own state decides who has control. A record that cannot be written is now
-noted in the log and written again once there is room; until then `list` and `events` show
-the old state. A log line that cannot be written is dropped.
+The lease now counts from the end of the holder's request. Inactivity still ends it.
 
-Validation: three tests in `tests/test_release_profiles.py` fail on the old code. Also a
-real session on a full 3 MB tmpfs: it failed before; now control returns and it stays
-ready. Other writes on a full disk (screenshots, a launch) still fail with an error. Full
-suite: see the pull request.
+Validation: a new test in `tests/test_lease.py` with a 1 s lease and about 2 s of typing;
+on the old code the second client's input is accepted. Full suite: see the pull request.
 
 ## 2026-12-23 — Usage review for 12-17 to 12-23
 

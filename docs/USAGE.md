@@ -1255,7 +1255,8 @@ uv run agent-desktop site-cookies cloud --site google.com
 applications may offer to restore a crashed session. If both of that session's
 supervisors were killed (`abandoned`), the next `create` on the profile first
 stops the old session's processes by token, as `destroy` would, so they cannot
-keep writing to the profile.
+keep writing to the profile. `delete-profile`, `forget-site` and `import-cookies`
+do the same.
 
 Each session has private display sockets, D-Bus, configuration and application
 profiles. The session supervisor is a child subreaper and starts the private bus

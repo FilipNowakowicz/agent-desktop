@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.2.1 - 2026-12-23
 
 - **Changed:** `desktop_status` without a session lists only the 10 newest sessions that
   have ended, with the number left out in `older_ended_sessions`. Sessions that have not

@@ -914,6 +914,7 @@ def stop_reason(stopped):
         ("No element", "missing"),
         ("disabled", "disabled"),
         ("wait not satisfied", "wait_unmet"),
+        ("did not load", "load_failed"),
         ("deadline", "deadline"),
         ("target_lost", "target_lost"),
     ):
@@ -1962,6 +1963,7 @@ class Worker:
                             if limit
                             else {}
                         ),
+                        **(bridge.notes(bridge.target()) if limit else {}),
                         "tabs": bridge.tabs()[1],
                     },
                 )
@@ -2031,12 +2033,7 @@ class Worker:
                     bridge.context = context
                     if host:
                         self.agent_tabs.add(context)
-                bridge.command(
-                    "browsingContext.navigate",
-                    {"context": context, "url": url, "wait": "complete"},
-                    timeout=60,
-                    interrupt=self.interrupted,
-                )
+                bridge.navigate(context, url, self.interrupted)
                 return self.browser_observed(
                     {"delivered": True, "context": context},
                     lambda: {
@@ -2048,7 +2045,7 @@ class Worker:
                             else {}
                         ),
                         **self.page_state(bridge, context),
-                        **bridge.challenge(context),
+                        **bridge.notes(context),
                     },
                 )
             if action == "close":
@@ -2063,14 +2060,14 @@ class Worker:
                 )
             if action == "find":
                 found = bridge.find(context, **target)
-                return {**found, **bridge.challenge(context)}
+                return {**found, **bridge.notes(context)}
             if action == "text":
                 return {
                     **bridge.read_text(
                         context, request.get("selector"), request.get("frame")
                     ),
                     **self.page_state(bridge, context),
-                    **bridge.challenge(context),
+                    **bridge.notes(context),
                 }
             if action == "wait":
                 timeout = request.get("timeout", 10)
@@ -2093,14 +2090,16 @@ class Worker:
                         context, limit=timeout, interrupt=self.interrupted
                     )
                     self.pause(0)  # a take stopped it: say so, as other waits do
+                    notes = bridge.notes(context)
                     return {
-                        "satisfied": settled["settled"],
+                        "satisfied": settled["settled"] and "load_failed" not in notes,
                         **settled,
                         **self.page_state(bridge, context),
-                        **bridge.challenge(context),
+                        **notes,
                     }
                 gone = request.get("gone") is True
                 deadline = time.monotonic() + timeout
+                failed_at = None
                 while True:
                     found = bridge.find(context, **target)
                     # A text is also looked for in the document title, which no
@@ -2116,13 +2115,24 @@ class Worker:
                     )
                     if in_title:
                         found = {**found, "title_matches": True}
-                    if bool(found["count"] or in_title) != gone:
-                        return {"satisfied": True, **found, **bridge.challenge(context)}
-                    if time.monotonic() >= deadline:
+                    met = bool(found["count"] or in_title) != gone
+                    # On an error page the target won't come, and it is "gone"
+                    # only because the page is. A second look a second later
+                    # leaves time for a navigation that is just replacing it.
+                    failed = (gone or not met) and bridge.error_page(context)[0]
+                    if not failed:
+                        failed_at = None
+                    elif failed_at is None:
+                        failed_at = time.monotonic()
+                    if met and not failed:
+                        return {"satisfied": True, **found, **bridge.notes(context)}
+                    if time.monotonic() >= deadline or (
+                        failed and time.monotonic() - failed_at >= 1
+                    ):
                         return {
                             "satisfied": False,
                             **found,
-                            **bridge.challenge(context),
+                            **bridge.notes(context),
                         }
                     self.pause(0.2)
             if action in ("click", "fill", "select"):
@@ -2225,7 +2235,8 @@ class Worker:
                     "opening it again.",
                 }
             if mutation_started and not isinstance(
-                error, (BrowserNotStarted, browser.ClickStopped)
+                error,
+                (BrowserNotStarted, browser.ClickStopped, browser.PageNotLoaded),
             ):
                 return {
                     "delivered": None,
@@ -2990,6 +3001,17 @@ class Worker:
             hint = fixed_wait_hint(steps, index)
             if hint:
                 result = {**result, "hint": hint}
+            if step["action"] in ("start", "wait") and result.get("load_failed"):
+                results.append(result)
+                return {
+                    "completed": index + 1,
+                    "total": len(steps),
+                    "results": results,
+                    "stopped": {
+                        "step": index,
+                        "reason": f"The page did not load: {result['load_failed']}",
+                    },
+                }
             if step["action"] == "wait" and not result.get("satisfied"):
                 results.append(result)
                 return {

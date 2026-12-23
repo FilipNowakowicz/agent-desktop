@@ -703,6 +703,7 @@ def desktop_browser(
     screenshots for visual questions. Don't pause a fixed number of seconds:
     after "open" read the page directly; after a click use {"action": "wait"},
     or wait for a text you expect.
+    load_failed means Firefox shows its error page, not the site; it says why.
     A bot-check page ("Just a moment...", "Performing security verification")
     makes open, text, find and wait reply challenge: true with a hint: wait a
     few seconds, else hand off with desktop_request_human; never try to solve it.

@@ -5,6 +5,19 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A page that does not load is reported at once
+
+From the usage review below: a failed page load cost 30 s of waiting and no reply named it.
+Firefox's error page stays at `readyState` "interactive", so it never counted as settled.
+Its `documentURI` (`about:neterror` or `about:certerror`) holds a code and a message.
+`start`, `wait`, `find` and `text` now reply `load_failed` with them, and `open` fails with
+"The page did not load". `open` compares the documents' start times, because an earlier
+error page stays in the tab when a later navigation is refused or becomes a download.
+
+Validation: a new test in `tests/test_browser_settle.py` fails on the old code. Unknown host,
+refused and reset connections and a self-signed certificate were probed by hand. Full suite:
+see the pull request.
+
 ## 2026-12-23 — Usage review for the rest of 12-23
 
 [Report](../trials/2026-12-23-virtual-machines-and-a-console-login.md): 61 calls in 2

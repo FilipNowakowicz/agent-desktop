@@ -22,7 +22,7 @@ are described as they stood at `aada5e7`.
 | 12-18 01:41 | Life-data tracker | 18 | Previewed versions of a dashboard widget in a private Firefox |
 | 12-18, 12-22 | Workstation config | 20 | Tried a keyboard-hint tool on a file manager, and a shell component. Two GPU creates failed |
 | 12-21 15:50–15:54 | Writing help | 38 | Read a university's public course pages and saved their text |
-| 12-21 17:09–17:16 | Account support | 36 | Asked for a refund in a service's help chat. A bot check stopped the private session, so it went on on the person's own screen |
+| 12-21 17:09–17:16 | Account support | 36 | Used a service's help chat. A bot check stopped the private session, so it went on on the person's own screen |
 | 12-21 20:42–20:58 | Credits planning | 47 | Read billing and quota pages of three services with imported logins, one of them on the person's own screen. Compared two builds of an editor |
 | 12-21 to 12-22 | Portfolio session | 24 | Registered a package publisher on the person's own screen. Downloaded a data export with an imported login. One GPU create failed |
 | 12-23 | Application tests | 94 | Six runs: judged one version of a desktop application each, all six right |

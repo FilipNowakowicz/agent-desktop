@@ -69,6 +69,10 @@ it can be a launcher that handed over to another process, or an application that
 at once. At most 10 are listed, newest first. Firefox restarts made by the session for a
 person's login are left out; `status` lists every application.
 
+`desktop_status` without `session` lists every session that has not ended and the 10
+newest that have. `older_ended_sessions` counts the rest, whose records stay until
+`prune`. `agent-desktop list` shows them all.
+
 ## MCP tools
 
 The MCP server offers 17 tools by default: `desktop_create`, `desktop_destroy`,

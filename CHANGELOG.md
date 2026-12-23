@@ -5,6 +5,9 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Changed:** `desktop_status` without a session lists only the 10 newest sessions that
+  have ended, with the number left out in `older_ended_sessions`. Sessions that have not
+  ended are all listed, and `agent-desktop list` still shows every record.
 - **Fixed:** `destroy` could fail with "Session unavailable" when the session's processes
   had just been killed and were still exiting. It now waits for them and cleans up.
 - **Fixed:** Alt and a letter opened the File menu instead of the right one in GTK 3

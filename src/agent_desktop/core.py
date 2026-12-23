@@ -801,6 +801,30 @@ def systemd_scope(session):
 
 
 def sessions():
+    return [item for _, item in dated_sessions()]
+
+
+def recent_sessions(ended=10):
+    """Every session that has not ended and the newest `ended` that have.
+
+    Records of ended sessions stay until they are pruned, so a full list grows
+    with use; `older_ended_sessions` counts those left out, if any.
+    """
+    found = dated_sessions()
+    done = sorted(
+        (created, item["session"])
+        for created, item in found
+        if item["status"] in ("stopped", "failed")
+    )
+    older = {session for _, session in done[: max(0, len(done) - ended)]}
+    listed = [item for _, item in found if item["session"] not in older]
+    if not older:
+        return {"sessions": listed}
+    return {"sessions": listed, "older_ended_sessions": len(older)}
+
+
+def dated_sessions():
+    """(creation time, public description) of every recorded session."""
     results = []
     for path in sorted(state_root().glob("*/session.json")):
         try:
@@ -812,15 +836,14 @@ def sessions():
                 except DesktopError:
                     status = "unavailable"
             control = info.get("control") or {}
-            results.append(
-                {
-                    "session": info["id"],
-                    "mode": info["mode"],
-                    "status": status,
-                    "control": control.get("owner", "agent"),
-                    "human_request": (control.get("request") or {}).get("reason"),
-                }
-            )
+            item = {
+                "session": info["id"],
+                "mode": info["mode"],
+                "status": status,
+                "control": control.get("owner", "agent"),
+                "human_request": (control.get("request") or {}).get("reason"),
+            }
+            results.append((info.get("created_at") or 0, item))
         except (OSError, ValueError, KeyError):
             continue
     return results

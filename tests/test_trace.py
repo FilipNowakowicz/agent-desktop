@@ -11,7 +11,8 @@ from unittest import mock
 import test_actions
 from test_runtime import wait_for
 
-from agent_desktop import core
+from agent_desktop import core, operations
+from agent_desktop.wayland import invalid_key
 from agent_desktop.worker import TRACE_BYTES, Worker, trace_arguments
 
 
@@ -42,8 +43,32 @@ class TraceArgumentTests(unittest.TestCase):
             trace_arguments({"key": "ctrl+shift+s"})["key"], "ctrl+shift+s"
         )
         self.assertEqual(trace_arguments({"key": "shift+Tab"})["key"], "shift+Tab")
+        self.assertEqual(trace_arguments({"key": "super"})["key"], "super")
+        # A password sent as a key by mistake: no key, no modifier, or both.
+        for request in (
+            {"key": "hunter2"},
+            {"key": "p@ss word"},
+            {"key": "ctrl+hunter2"},
+            {"key": "hunter2+Return"},
+            {"key": "hunter2+x+y"},
+            {"key": "Return", "modifiers": ["hunter2"]},
+            {"key": "Return", "modifiers": "hunter2"},
+        ):
+            with self.subTest(request):
+                kept = trace_arguments(request, {"Return", "x", "y"}.__contains__)
+                self.assertIn("<invalid>", kept.values())
+                self.assertNotIn("hunter2", str(kept))
+                self.assertNotIn("p@ss", str(kept))
         launch = trace_arguments({"argv": ["/usr/bin/curl", "-u", "user:pass"]})
         self.assertEqual(launch, {"program": "curl", "argc": 3})
+
+
+class InvalidKeyTests(unittest.TestCase):
+    def test_the_refusal_describes_but_never_repeats(self):
+        self.assertIn("(7 characters, not repeated here)", str(invalid_key("hunter2")))
+        for name in ("", None, 5, ["hunter2"]):
+            message = str(invalid_key(name))
+            self.assertTrue(message.startswith("Invalid key name: use one"), message)
 
 
 class TraceErrorTests(unittest.TestCase):
@@ -53,6 +78,7 @@ class TraceErrorTests(unittest.TestCase):
             worker.root = Path(directory)
             worker.control = {"owner": "agent"}
             worker.toplevels = mock.Mock(current=lambda: [])
+            worker.keysyms = None
             for operation, error in (
                 ("browser", '3 elements match \'.k\' ({"value": "typed-by-user"})'),
                 ("focus", "Unknown window: w99"),
@@ -100,6 +126,57 @@ class TraceTests(unittest.TestCase):
         self.assertNotIn("private words", raw)
         wait_for((directory / "typed.txt").exists)
         self.assertEqual((directory / "typed.txt").read_text(), "private words")
+
+    def test_an_invalid_key_name_is_kept_nowhere(self):
+        self.fixture("keys")
+
+        def refused(action, **arguments):
+            with self.assertRaises(core.DesktopError) as caught:
+                core.request(self.session, action, **arguments)
+            return str(caught.exception)
+
+        # Known to no keymap, not even spelled like a name, and as a modifier.
+        reply = refused("key", key="Hunter2secret")
+        self.assertRegex(reply, r"Invalid key name \(13 characters.*Return.*type")
+        replies = [
+            reply,
+            refused("key", key="Hunter2secret!"),
+            refused("key", key="ctrl+Hunter2secret"),
+            refused("key", key="Hunter2secret+a"),
+            refused("key", key="a", modifiers=["Hunter2secret"]),
+            refused("key_down", key="Hunter2secret"),
+            refused("key_up", key="Hunter2secret?"),
+        ]
+        # Refused before the name is looked at.
+        core.request(self.session, "lease", "other")
+        replies.append(refused("key", key="Hunter2secret", controller="agent"))
+        core.request(self.session, "lease", "other", action="release")
+        for step in (
+            {"action": "key", "key": "Hunter2secret"},
+            {"action": "key", "key": "a", "modifiers": ["Hunter2secret"]},
+        ):
+            result = core.run_actions(self.session, [step])
+            self.assertEqual(result["completed"], 0)
+            replies.append(json.dumps(result))
+            job = operations.start(self.session, [step])
+            ended = wait_for(
+                lambda job=job: (
+                    r
+                    if (r := operations.status(self.session, job["operation_id"]))[
+                        "state"
+                    ]
+                    in operations.TERMINAL
+                    else None
+                )
+            )
+            replies.append(json.dumps(ended))
+        self.assertNotIn("Hunter2", "".join(replies))
+        records = core.trace(self.session)["records"]
+        self.assertIn("Invalid key name", json.dumps(records))
+        root = core.session_path(self.session)
+        for path in root.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"Hunter2", path.read_bytes(), path)
 
     def test_trace_is_bounded_and_survives_destroy(self):
         path = core.session_path(self.session) / "trace.jsonl"

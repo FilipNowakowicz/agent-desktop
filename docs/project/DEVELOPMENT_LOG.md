@@ -5,6 +5,25 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — An invalid key name is not written down
+
+A key name that is no key, such as a password sent to `desktop_key` by mistake, was quoted
+in `trace.jsonl`, both as the argument and in the error, and stayed there until `prune`.
+The same happened for `key`, `key_down` and `key_up` from the command line and in
+`desktop_actions`, for a word in `modifiers`, and in the record of a durable job.
+
+The trace now has `<invalid>` in its place, also when the request is refused for another
+reason before the name is checked. The error gives the length and what to use instead, but
+not the name, so nothing that keeps an error can keep the name. The session log never had
+it. A job's record drops the name once the step has failed; steps that never ran stay
+there, like all of a job's typed data.
+
+Existing traces are not rewritten; `prune` removes them.
+
+Validation: a new test in `tests/test_trace.py` sends such names in every way above and
+searches all files of the session; it fails on the old code. Full suite: see the pull
+request.
+
 ## 2026-12-23 — A full disk does not end a session at hand-back
 
 Found by a search for bugs that cost the person most. Taking and returning control write

@@ -33,6 +33,10 @@ demand: `gh workflow run checks.yml --ref BRANCH`. Run it before merging changes
 to the runtime, packaging or CI, and at milestones; otherwise run the desktop
 suite locally and record the result in the PR.
 
+With `DESKTOP_TEST_ARTIFACTS=DIR`, the runtime tests copy their files to `DIR`, and the
+Firefox tests their session and application logs and exit codes. Checks uploads that
+directory when a test fails and keeps it for seven days.
+
 ## Offline evidence review
 
 ```sh

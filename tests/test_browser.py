@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_runtime import wait_for
+from test_runtime import keep_logs, wait_for
 
 from agent_desktop import browser as bidi
 from agent_desktop import core, mcp_server
@@ -56,6 +56,7 @@ class BrowserTests(unittest.TestCase):
         self.page.write_text(PAGE)
 
     def tearDown(self):
+        keep_logs(self, self.root, self.session)
         core.destroy(self.session)
         wait_for(lambda: not owned_processes(self.token))
         for key, value in self.previous.items():
@@ -98,6 +99,31 @@ class BrowserTests(unittest.TestCase):
         self.browser("click", selector="#close")
         self.assertTrue(self.browser("click", selector="#under")["delivered"])
         self.assertEqual(self.browser("text", selector="#out")["text"], "under")
+
+    def test_a_modal_that_opens_under_the_click_does_not_get_it(self):
+        # It opens after the cover check: on the pointer's move, just before the press.
+        self.page.write_text(
+            '<title>Late</title><p id="out">none</p><input id="field">'
+            '<button id="next" onclick="out.textContent=\'next\'">Next</button>'
+            '<div id="modal" style="display:none;position:fixed;inset:0"'
+            " onpointerdown=\"out.textContent='modal'\""
+            " onclick=\"out.textContent='modal'\"></div>"
+            "<script>for (const e of [next, field]) e.onpointermove = () => "
+            '{modal.style.display = "block"};</script>'
+        )
+        self.browser("start")
+        for action, target, extra in (
+            ("click", "#next", {}),
+            ("fill", "#field", {"value": "x"}),
+        ):
+            with self.subTest(action):
+                self.browser("open", url=self.page.as_uri())
+                with self.assertRaisesRegex(
+                    core.DesktopError, "covered: .*modal.*stopped before the page"
+                ) as caught:
+                    self.browser(action, selector=target, **extra)
+                self.assertNotIsInstance(caught.exception, core.DeliveryUnknown)
+                self.assertEqual(self.browser("text", selector="#out")["text"], "none")
 
     def test_label_and_its_control_are_not_covering_each_other(self):
         # Custom controls: a styled span inside the label over a hidden
@@ -315,6 +341,29 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(summary["browser_waits_for_condition"], 1)
         self.assertEqual(summary["browser_fixed_wait_seconds"], 0.2)
 
+    def test_an_action_waits_for_a_firefox_that_is_still_starting(self):
+        # From a cold disk Firefox has needed more than the 30 s that start waits.
+        slow = self.root / "bin" / "firefox"
+        slow.parent.mkdir()
+        slow.write_text(f'#!/bin/sh\nsleep 33\nexec {shutil.which("firefox")} "$@"\n')
+        slow.chmod(0o700)
+        path = f"{slow.parent}{os.pathsep}{os.environ['PATH']}"
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            session = core.create()["session"]
+        try:
+            request = functools.partial(core.request, session, "browser")
+            started = request(action="start", url=self.page.as_uri())
+            self.assertTrue(started["uncertain"], started)
+            waited = request(action="wait", selector="#fullname", timeout=20)
+            self.assertTrue(waited["satisfied"], waited)
+            applications = core.request(session, "status")["applications"]
+            self.assertEqual(len(applications), 1)
+            self.assertIn("still starting", started["error"])
+        finally:
+            token = core.manifest(session)["token"]
+            core.destroy(session)
+            wait_for(lambda: not owned_processes(token))
+
     def test_start_as_a_named_controller(self):
         # MCP clients name a controller; the request takes the lease, and the
         # Firefox launch inside start (and inside steps) must run as its holder.
@@ -470,6 +519,26 @@ class BrowserTests(unittest.TestCase):
             self.browser("click", selector="#lost")
         state = self.browser("find", selector="#lost")["items"][0]
         self.assertFalse(state.get("checked"))
+
+    def test_clicks_on_a_page_that_scrolls_smoothly(self):
+        # The page animates scrollIntoView, so right after it an element far down
+        # was still outside the viewport and refused as off-screen.
+        page = self.root / "smooth.html"
+        page.write_text(
+            '<!doctype html><meta charset="utf-8"><title>Smooth</title>'
+            "<style>html{scroll-behavior:smooth}</style>"
+            '<div style="height:6000px"></div>'
+            '<button id="low" onclick="out.textContent += \'low \'">Low</button>'
+            '<div style="height:6000px"></div>'
+            '<input id="field"><p id="out"></p>'
+        )
+        self.browser("start", url=page.as_uri())
+        self.browser("click", selector="#low")
+        self.browser("fill", selector="#field", value="typed")
+        self.browser("click", selector="#low")
+        self.assertEqual(self.browser("text", selector="#out")["text"], "low low")
+        field = self.browser("find", selector="#field")["items"][0]
+        self.assertEqual(field["value"], "typed")
 
     def test_find_and_wait_hide_a_generated_token(self):
         # The 2026-11-20 field report: a find over a token dialog returned the

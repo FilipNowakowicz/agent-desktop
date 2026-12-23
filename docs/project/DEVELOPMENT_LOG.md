@@ -28,6 +28,23 @@ and an agent's own task in Claude Code (needs an account; MCP calls came from th
 SDK). On Arch, the `nix` package failed with "/nix/store: No such file or directory"
 just after its daemon was enabled; not investigated, and not our packaging.
 
+## 2026-12-23 — Alt and a letter opens the right menu in GTK 3
+
+Two agents in the application-testing trial saw Alt+E and Alt+S open Mousepad's File menu.
+Geany did the same. The right menu opened and was replaced by File within milliseconds
+(`WAYLAND_DEBUG`). How long the keys were held made no difference; the pointer did. After it
+had been over the window, all menus were right. It was wrong with a pointer that was never
+moved, or moved only over the empty background. Probable reason: GTK 3 takes a pointer it
+has not seen to be at the window's top left, on the File item (inferred from this, not read
+in its source).
+
+The first key with Alt now puts a pointer that was never moved in the middle of a private
+desktop. Not at creation, because a pointer there can cause hover effects that nobody asked
+for. Never on a host session. Remaining: a window that the pointer has not been in, after
+the agent moved it elsewhere; USAGE.md says to move it there first.
+
+Validation: `tests/test_alt_menus.py` with a real Mousepad, chords and a held Alt; both
+tests fail on the old code. Full suite and Checks matrix: see the pull request.
 ## 2026-12-23 — A browser action says that Firefox ended
 
 One Checks run (Ubuntu, #288) failed with "No bridged Firefox" right after a successful
@@ -846,7 +863,6 @@ Still not covered without the scope:
 - A process started after they die whose parent exits, when it shares no group or session with a recorded process that still runs. For example, a recorded process forks, the child calls `setsid` and the recorded process exits.
 - The guardian killed long before the worker: the record stops at the guardian's death.
 - Nothing escapes the scope this way, except a process that moves itself to another unit.
-
 
 ## 2026-11-25 — Refresh the project plan; cookie files may stay for a long job
 

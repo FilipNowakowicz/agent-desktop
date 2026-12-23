@@ -174,6 +174,8 @@ INSTRUCTIONS = INSTRUCTIONS.replace(
     "`agent-desktop import-cookies", f"`{printed.prefix()} import-cookies"
 )
 mcp = FastMCP("Agent Desktop", instructions=INSTRUCTIONS)
+# FastMCP takes no version, and clients would be told the MCP SDK's instead.
+mcp._mcp_server.version = printed.version()
 
 # PNG bytes of screenshot steps sent in one reply (the newest first if not all
 # fit); the others are named by path only. The final screen is not counted.

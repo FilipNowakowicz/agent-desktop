@@ -1314,7 +1314,10 @@ about 8 ms per key (`AGENT_DESKTOP_KEY_INTERVAL_MS`). `key` accepts `repeat` (1â
 XKB keysym names (validated with the compositor's libxkbcommon) and ctrl/alt/shift/logo
 modifiers (`super`, `meta`, `win` and `cmd` mean `logo`), or chords such as `ctrl+t` or
 `ctrl+shift+Tab`. Modifiers are pressed and released as real keys, so release-triggered
-shortcuts fire. On a Hyprland host, keys are placed for its configured layout, because it
+shortcuts fire. If the pointer was never moved in a private session, the first
+key with Alt puts it in the middle of the desktop: without a pointer in their window, GTK 3
+applications open the File menu for any Alt and letter. In a window that the pointer has
+not been in, move it there first. On a Hyprland host, keys are placed for its configured layout, because it
 matches shortcuts through that layout rather than the sending keyboard's; a `warning` in
 the reply says when it could not be read. `key_down` and `key_up` steps in
 `desktop_actions` hold a key across steps, for example `Super_L` during `Tab` presses.

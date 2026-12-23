@@ -3,6 +3,7 @@
 import http.server
 import os
 import shutil
+import socket
 import tempfile
 import threading
 import time
@@ -155,6 +156,24 @@ class SettleTakeTests(unittest.TestCase):
         self.assertLess(time.monotonic() - began, 2)
 
 
+class NavigateTests(unittest.TestCase):
+    def test_a_page_that_hangs_does_not_keep_the_next_url_from_opening(self):
+        bridge = Browser.__new__(Browser)
+        sent = []
+
+        def command(method, params, timeout=30, interrupt=None):
+            sent.append((method, timeout))
+            if method == "script.callFunction":
+                raise TimeoutError("Firefox did not answer")
+            return {}
+
+        bridge.command = command
+        bridge.navigate("context", "https://example.test/")
+        self.assertEqual(
+            sent, [("script.callFunction", 2), ("browsingContext.navigate", 60)]
+        )
+
+
 class ChallengeDetectorTests(unittest.TestCase):
     def reason(self, title="Page", text="", ids=()):
         return page_browser.challenge_reason(title, text, list(ids))
@@ -270,6 +289,35 @@ class SettleTests(unittest.TestCase):
         )
         self.assertEqual(batch["stopped"]["reason"], "wait not satisfied", batch)
         self.assertFalse(batch["results"][0]["settled"])
+
+    def test_a_page_that_does_not_load_is_reported_at_once(self):
+        with socket.socket() as unused:
+            unused.bind(("127.0.0.1", 0))
+            closed = f"http://127.0.0.1:{unused.getsockname()[1]}/"
+        began = time.monotonic()
+        started = self.browser("start", url=closed, timeout=30)
+        self.assertIn("connectionFailure", started["load_failed"], started)
+        for target in ({}, {"text": "Quota"}, {"text": "Quota", "gone": True}):
+            waited = self.browser("wait", timeout=30, **target)
+            self.assertFalse(waited["satisfied"], waited)
+            self.assertIn("connectionFailure", waited["load_failed"], waited)
+        self.assertLess(time.monotonic() - began, 30)
+        self.assertIn("load_failed", self.browser("text"))
+
+        batch = self.browser("steps", steps=[{"action": "wait"}, {"action": "text"}])
+        self.assertEqual(batch["completed"], 1, batch)
+        self.assertIn("did not load: connectionFailure", batch["stopped"]["reason"])
+        # Certain: nothing to reconcile, so an error and not "uncertain".
+        with self.assertRaisesRegex(RuntimeError, "did not load: connectionFailure"):
+            self.browser("open", url=closed)
+        # The old error page is still there, but is not this url's failure.
+        refused = self.browser("open", url="nonsense::url")
+        self.assertNotIn("did not load", refused["error"])
+
+        opened = self.browser("open", url=self.base + "/console")
+        self.assertTrue(opened["settled"], opened)
+        self.assertNotIn("load_failed", opened)
+        self.assertNotIn("load_failed", self.browser("text"))
 
     def test_a_bot_check_is_flagged_and_a_title_wait_sees_it_clear(self):
         self.browser("start")

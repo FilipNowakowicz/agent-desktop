@@ -5,6 +5,60 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A page that does not load is reported at once
+
+From the usage review below: a failed page load cost 30 s of waiting and no reply named it.
+Firefox's error page stays at `readyState` "interactive", so it never counted as settled.
+Its `documentURI` (`about:neterror` or `about:certerror`) holds a code and a message.
+`start`, `wait`, `find` and `text` now reply `load_failed` with them, and `open` fails with
+"The page did not load". `open` compares the documents' start times, because an earlier
+error page stays in the tab when a later navigation is refused or becomes a download.
+
+Validation: a new test in `tests/test_browser_settle.py` fails on the old code. Unknown host,
+refused and reset connections and a self-signed certificate were probed by hand. Full suite:
+see the pull request.
+
+## 2026-12-23 — Usage review for the rest of 12-23
+
+[Report](../trials/2026-12-23-virtual-machines-and-a-console-login.md): 61 calls in 2
+transcripts, all after the morning's review. New use: operating virtual machines through a
+viewer. One defect, reproduced on `3217b9f`: after a page fails to load, `start` and `wait` run
+to their timeouts, `text` returns an empty string, and none of them says so. Both
+suggestions, reporting the failure at once and a short note on virtual machines in the
+guide, are done in 0.2.3 (entry above).
+
+## 2026-12-23 — A click after typing no longer misses on pages that scroll smoothly
+
+`test_clicks_on_a_page_that_scrolls_smoothly` failed once on Ubuntu: the second of two
+clicks never reached the page. With `scroll-behavior: smooth`, typing starts a scroll back
+to the caret. It overrode our instant scroll to the button, so the press went to a point
+outside the viewport, and the page got no event at all. The reply still said delivered.
+A click now scrolls each frame until the element has stayed in place for three frames.
+
+Measured with fill and click repeated in one Firefox: 34 of 500 clicks lost before, 0 of
+450 after. The test now repeats this 40 times. A press the page never sees is still not
+reported as such: a page's own listener can hide a real one from the check.
+
+## 2026-12-23 — A session that is still starting is not taken for an abandoned one
+
+A session records its process ids once it is ready. Until then a second client opening
+the same profile saw no living supervisor, called the session abandoned and stopped it.
+A session in state `starting` for under 30 seconds now counts as starting, the rule host
+sessions already had. The profile lock then decides which of the two gets the profile.
+
+Validation: two new tests in `tests/test_profiles.py`; the first fails on the old code.
+
+## 2026-12-23 — Jobs with an invalid key name are refused at submission
+
+#314 took a refused key name out of a job's record once its step had failed. A step the
+job never reached was not checked, so a password sent as a key name by mistake stayed in
+its record until `prune`, and every such name was on disk while the job ran. `operation
+start` now checks the key names of all steps with the worker's own rules before anything
+is saved, and refuses the whole job. That replaces the clean-up after a failed step.
+
+Validation: `test_an_invalid_key_name_is_kept_nowhere` fails on the old code. Full suite:
+see the pull request.
+
 ## 2026-12-23 — `wait` finds `~/` files in a session with a profile
 
 `desktop_wait` and `expect` with `file="~/..."` looked in the session's own directory.

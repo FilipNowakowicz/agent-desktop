@@ -10,6 +10,7 @@ import json
 import re
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from websockets.sync.client import connect
 
@@ -218,6 +219,10 @@ class BrowserError(RuntimeError):
     pass
 
 
+class PageNotLoaded(BrowserError):
+    """A navigation ended on Firefox's own error page."""
+
+
 class ClickStopped(BrowserError):
     """The click reached something else first, and the page never received it."""
 
@@ -310,6 +315,28 @@ CLICK_POINT = """(e) => {
 }"""
 
 
+# Bring e to the centre and wait until it stays there. After typing, a page with
+# scroll-behavior: smooth scrolls back to the caret; that overrides one scroll from
+# here, and the click then goes to a point the page no longer shows. An element that
+# never rests (an animation) is clicked after the last frame. A hidden tab draws no
+# frames and animates no scroll.
+SCROLL_AND_HOLD = """async (e) => {
+  let last = null, held = 0;
+  for (let i = 0; i < 40 && held < 3; i++) {
+    e.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
+    const r = e.getBoundingClientRect();
+    const at = `${r.left},${r.top}`;
+    held = at === last ? held + 1 : 0;
+    last = at;
+    if (document.hidden) return;
+    await new Promise((done) => {
+      requestAnimationFrame(done);
+      setTimeout(done, 50);
+    });
+  }
+}"""
+
+
 # Watch the next click on e. A modal can open between UNCOVERED and the click. The
 # first press decides: if it lands on something else (the same rules as UNCOVERED),
 # the whole click is kept from the page. finish() ends the watch and says whether
@@ -384,7 +411,9 @@ DOM_QUIET = """() => {
     }).observe(document, {subtree: true, childList: true, attributes: true,
       characterData: true});
   }
-  return JSON.stringify({ready: document.readyState === "complete",
+  // Firefox's own error page never gets past "interactive".
+  const failed = /^about:(net|cert)error/.test(document.documentURI);
+  return JSON.stringify({ready: failed || document.readyState === "complete",
     idle_ms: Math.round(now - window.__adQuiet.since)});
 }"""
 
@@ -832,6 +861,66 @@ class Browser:
             return {}
         return {"challenge": True, "challenge_hint": CHALLENGE_HINT}
 
+    def error_page(self, context):
+        """(failure, document start) of the tab's page.
+
+        failure is None unless Firefox shows its own error page instead of the
+        site's: then it is that page's code and message. The start time tells
+        two documents apart. Best effort: (None, None) when the page can't be
+        read, and a page whose scripts hang costs 2 seconds, not the action.
+        """
+        try:
+            uri, start = json.loads(
+                remote_value(
+                    self.command(
+                        "script.callFunction",
+                        {
+                            "functionDeclaration": "() => JSON.stringify("
+                            "[document.documentURI, performance.timeOrigin])",
+                            "arguments": [],
+                            "target": {"context": context, "sandbox": SANDBOX},
+                            "awaitPromise": False,
+                        },
+                        timeout=2,
+                    )
+                )
+            )
+        except Exception:
+            return None, None
+        if not uri.startswith(("about:neterror", "about:certerror")):
+            return None, start
+        query = parse_qs(urlsplit(uri).query)
+        parts = [query.get(key, [""])[0].strip() for key in ("e", "d")]
+        return ": ".join(p for p in parts if p) or "unknown error", start
+
+    def notes(self, context):
+        """What a reply should say about the page itself: a bot check, or that
+        it did not load ({"load_failed": why})."""
+        failure = self.error_page(context)[0]
+        if failure:
+            return {"load_failed": failure}
+        return self.challenge(context)
+
+    def navigate(self, context, url, interrupt=None):
+        """Load a url; PageNotLoaded if Firefox shows its error page for it."""
+        before = self.error_page(context)[1]
+        try:
+            self.command(
+                "browsingContext.navigate",
+                {"context": context, "url": url, "wait": "complete"},
+                timeout=60,
+                interrupt=interrupt,
+            )
+        except BrowserError:
+            failure, start = self.error_page(context)
+            # An error page that was there before says nothing about this url.
+            if failure and start != before:
+                raise PageNotLoaded(
+                    f"The page did not load: {failure} (tab context {context} "
+                    "shows Firefox's error page)"
+                ) from None
+            raise
+
     def title_matches(self, context, text, exact=False):
         """Whether the document title holds the text (find matches only the body)."""
         title = remote_value(self.call("() => document.title", [], context)) or ""
@@ -925,12 +1014,7 @@ class Browser:
             context = parent
 
     def click(self, context, element):
-        self.call(
-            "(e) => e.scrollIntoView("
-            "{block: 'center', inline: 'center', behavior: 'instant'})",
-            [element],
-            context,
-        )
+        self.call(SCROLL_AND_HOLD, [element], context)
         self.call(WATCH_CLICK, [element], context)
         self.command(
             "input.performActions",

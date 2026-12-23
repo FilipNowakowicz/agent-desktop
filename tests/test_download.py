@@ -351,6 +351,13 @@ class Files(http.server.SimpleHTTPRequestHandler):
                 self.reply(PDF, "application/pdf")
         elif self.path.startswith("/big.pdf"):
             self.reply(BIG_PDF, "application/pdf")
+        elif self.path.startswith("/moved-"):
+            # A redirect whose own body is longer than the file it leads to.
+            self.send_response(302)
+            self.send_header("Location", f"/raw-{self.path[7:]}")
+            self.send_header("Content-Length", str(len(BODY) * 2))
+            http.server.BaseHTTPRequestHandler.end_headers(self)
+            self.wfile.write(b" " * len(BODY) * 2)
         elif self.path.startswith("/raw-"):
             self.raw(*self.path[1:].split("-")[1:])
         elif self.path.startswith("/blob.html"):
@@ -481,6 +488,12 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         ):
             with self.subTest(path):
                 receipt = self.browser("download", url=f"{self.base}/raw-{path}")
+                self.assertEqual(receipt["bytes"], len(BODY))
+                self.assertEqual("completeness" not in receipt, known, receipt)
+        # A redirect's own length says nothing about the file.
+        for path, known in (("1.1-full", True), ("1.0-close", False)):
+            with self.subTest(moved=path):
+                receipt = self.browser("download", url=f"{self.base}/moved-{path}")
                 self.assertEqual(receipt["bytes"], len(BODY))
                 self.assertEqual("completeness" not in receipt, known, receipt)
         for path, known in (("1.0-close-pdf", False), ("1.0-full-pdf", True)):

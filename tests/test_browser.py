@@ -539,6 +539,13 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.browser("text", selector="#out")["text"], "low low")
         field = self.browser("find", selector="#field")["items"][0]
         self.assertEqual(field["value"], "typed")
+        # Typing makes the page scroll back to the caret, which could carry the
+        # button away again before the click: about one click in 15 was lost.
+        for _ in range(40):
+            self.browser("fill", selector="#field", value="typed")
+            self.browser("click", selector="#low")
+        text = self.browser("text", selector="#out")["text"]
+        self.assertEqual(text.split().count("low"), 42)
 
     def test_find_and_wait_hide_a_generated_token(self):
         # The 2026-11-20 field report: a find over a token dialog returned the

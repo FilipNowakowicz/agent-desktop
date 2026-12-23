@@ -22,7 +22,8 @@ class DeliveryTests(unittest.TestCase):
         bridge.element.return_value = ({}, {"name": "Submit"}, "context")
         bridge.click_point.side_effect = lambda context, element: (element, False)
         bridge.find.return_value = {"count": 1, "items": []}
-        bridge.challenge.return_value = {}
+        bridge.notes.return_value = {}
+        bridge.error_page.return_value = (None, 1.0)
         worker.browser = (bridge, lambda: None)
         worker.attach_browser = mock.Mock(return_value=True)
         return worker, bridge
@@ -315,7 +316,8 @@ class DeliveryTests(unittest.TestCase):
                 )
                 self.assertTrue(result["delivered"])
                 self.assertIn("observation_error", result)
-                bridge.command.assert_called_once()
+                sent = bridge.navigate if action == "open" else bridge.command
+                sent.assert_called_once()
 
     def test_optional_effects_failure_keeps_action_result(self):
         worker = Worker.__new__(Worker)

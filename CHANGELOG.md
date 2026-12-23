@@ -3,11 +3,12 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.2.3 - 2026-12-23
 
 - **Security:** a name that is no key, such as a password sent to `desktop_key` by mistake,
   was kept in the session's private trace, job records and errors until `prune`. It is no
-  longer recorded or repeated. Traces written before stay as they are: run `prune`.
+  longer recorded or repeated, and a job (`operation start`) that names such a key in any
+  step is refused before it runs. Traces written before stay as they are: run `prune`.
 - **Security:** `import-cookies` between Firefox versions that store expiry differently
   (seconds or milliseconds) could write it 1000 times too large, so a 24-hour login would
   not expire on time. Import the site again to correct a profile.
@@ -16,7 +17,17 @@ version may change commands, tool arguments or replies.
 - **Fixed:** `download` reported a file that was cut off as complete when the server used
   HTTP/1.0. It now fails, or adds `completeness` to the receipt when the server gave no
   length.
+- **Fixed:** on pages that scroll smoothly, a `desktop_browser` click right after typing
+  could miss, with the reply saying it was delivered. It now waits until the element stays
+  in place.
+- **Fixed:** opening a profile while another session was still starting on it could stop
+  that session. The later one is now refused, as when the profile is in use.
 - **Fixed:** `wait` with `file="~/..."` never found the file in a session with a profile.
+- **Fixed:** after a page failed to load, `desktop_browser` `start` and `wait` ran to their
+  timeouts and `text` returned an empty string, without saying so. They and `find` now reply
+  `load_failed` with Firefox's reason, and `open` fails with it instead of calling the
+  delivery uncertain.
+- **Documentation:** how to work with a virtual machine in a viewer.
 
 ## 0.2.2 - 2026-12-23
 

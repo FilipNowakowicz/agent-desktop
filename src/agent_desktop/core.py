@@ -367,7 +367,11 @@ def profile_state(path):
     except DesktopError:
         return {"session": session, "status": "pruned"}
     status = info.get("status")
-    if status not in ("stopped", "failed") and not supervisor_alive(info):
+    if (
+        status not in ("stopped", "failed")
+        and not still_starting(info)
+        and not supervisor_alive(info)
+    ):
         status = "abandoned"
     state = {"session": session, "status": status}
     if info.get("recovered"):
@@ -983,9 +987,7 @@ def active_host_session():
             if info["status"] == "ready":
                 running = supervisor_alive(info)
             else:
-                # Its process ids are recorded only once it is ready.
-                recent = time.time() - info["created_at"] < 30
-                running = info["status"] == "starting" and recent
+                running = still_starting(info)
             if running:
                 return info["id"]
         except (OSError, ValueError, KeyError):
@@ -1424,6 +1426,13 @@ def activity(session=None, days=None):
         "browser_waits_for_condition": waits["condition"],
         "browser_fixed_wait_seconds": round(fixed_wait_seconds, 1),
     }
+
+
+def still_starting(info):
+    """Whether a session may be on its way up. Its process ids are recorded only once
+    it is ready, so until then it must not be taken for one whose supervisors died."""
+    recent = time.time() - info.get("created_at", 0) < 30
+    return info.get("status") == "starting" and recent
 
 
 def supervisor_alive(info):

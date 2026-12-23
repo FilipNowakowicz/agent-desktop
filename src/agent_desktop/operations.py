@@ -18,8 +18,8 @@ import uuid
 from pathlib import Path
 
 from . import checks, core
-from .wayland import INVALID_KEY, INVALID_MODIFIER
-from .worker import boot_id, start_time
+from .wayland import Keysyms, WaylandError
+from .worker import boot_id, key_names, start_time
 
 MAX_RECORDS = 32
 MAX_BYTES = 524288
@@ -439,6 +439,24 @@ def validate_actions(actions, kind):
         raise core.DesktopError("Operation actions exceed 64 KiB")
 
 
+def check_key_names(actions, info):
+    """Refuse a job that names a key that does not exist, before its record is saved:
+    the name may be a password sent as a key by mistake, and a step that never runs
+    is never checked."""
+    keysyms = None
+    for index, step in enumerate(actions):
+        if step["action"] not in ("key", "key_down", "key_up"):
+            continue
+        try:
+            key, _ = key_names(step["action"], step)
+            keysyms = keysyms or Keysyms(info.get("compositor_pid"))
+            keysyms.resolve(key)
+        except ValueError as error:
+            raise core.DesktopError(f"Step {index}: {error}") from None
+        except (OSError, WaylandError) as error:
+            raise core.DesktopError(f"Cannot check key names: {error}") from error
+
+
 def start(
     session,
     actions,
@@ -480,6 +498,8 @@ def start(
         or not re.fullmatch(r"[A-Za-z0-9._:@-]{1,64}", controller)
     ):
         raise core.DesktopError("Invalid controller identifier")
+    if kind == "actions":
+        check_key_names(actions, info)
     operation_id = uuid.uuid4().hex
     root = directory(session)
     with (root / "submit.lock").open("a") as lock:
@@ -642,17 +662,6 @@ def evaluate_checks(session, record, controller, path):
         )
 
 
-def drop_invalid_key(request, reason):
-    """Take a refused key name out of a job's record, once its step has failed: it
-    may be a password sent as a key by mistake."""
-    if request.get("action") not in ("key", "key_down", "key_up"):
-        return
-    if INVALID_KEY in reason or INVALID_MODIFIER in reason:
-        for name in ("key", "modifiers"):
-            if name in request:
-                request[name] = "<invalid>"
-
-
 def run_job(session, operation_id):
     path = record_path(session, operation_id)
     deadline = time.monotonic() + 2
@@ -684,8 +693,6 @@ def run_job(session, operation_id):
             # resolution failures still have a pending state and remain known.
             phase = "uncertain"
         step["dispatch_state"] = phase
-        if phase in ("failed", "uncertain") and result is not None:
-            drop_invalid_key(step["request"], str(result.get("reason")))
         if result is not None:
             if phase == "observed":
                 step["observation"] = result.get("observation")

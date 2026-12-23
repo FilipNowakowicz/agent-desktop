@@ -300,6 +300,12 @@ ticker), not an error. `{"action": "wait"}` with no target waits the same way, u
 a page you haven't seen yet, when there is no text to wait for. A plain `seconds`
 pause right after `open` or `click` in `steps` carries a one-line `hint`.
 
+**Pages that do not load.** When Firefox shows its own error page (unknown host, refused
+connection, bad certificate), `open` fails with "The page did not load" and Firefox's
+reason. `start`, `text`, `find` and `wait` reply `load_failed` with that reason. A `wait`
+is then unmet, also with `gone`, and does not run to its timeout; `steps` stops there. An
+error status with a page of its own, such as a 404, counts as loaded.
+
 **Bot-check pages.** A page that looks like a bot-check interstitial (Cloudflare's
 "Just a moment..." and similar) makes `open`, `text`, `find` and `wait` reply
 `challenge: true` with a `challenge_hint`: wait a few seconds (a bare `wait`) for
@@ -724,8 +730,10 @@ controller. Its `verification` is separate: `satisfied`, `violated`, `unknown`
 or `not_requested`. `state: completed` means the sequence executed, not that
 the task succeeded; checks describe their recorded scope and time only.
 
-Records retain typed action data in private session state, except a key name that was
-refused as invalid. Keep exports private:
+A job with an invalid key name in any step is refused at submission: nothing runs and
+nothing is recorded, since the name may be a password sent as a key by mistake.
+
+Records retain typed action data in private session state. Keep exports private:
 `uv run agent-desktop operation SESSION status --operation-id ID > evidence.json`.
 The latest 32 operation records are retained per session; older terminal records
 expire on submission. Requests are capped at 64 KiB, predicates at 16 KiB, each
@@ -906,6 +914,17 @@ because a wrapper can hard-code your own profile directory: home-manager does
 this with `MOZ_APP_DATA`. A `firefox` shim first on the session's `PATH` adds
 `--profile` unless the arguments already choose one (`--profile`, `-P`).
 Applications that start Firefox by absolute path bypass the shim.
+
+## Virtual machines in a viewer
+
+A virtual machine's viewer (`virt-viewer`, for example) is one window to the desktop:
+`desktop_ui` lists nothing inside it, a window or title wait can't see what the machine
+does, and an `observation` token does not cover it.
+
+- The first click may only give the viewer focus. Click once, check, then type.
+- Window shortcuts such as `alt+F4` can reach the viewer instead of the machine.
+- Where the hypervisor has its own keys and screenshots, prefer them: with libvirt,
+  `virsh send-key` and `virsh screenshot`. They need no focus and also work in a boot menu.
 
 ## Your own screen (host session, experimental)
 
@@ -1095,7 +1114,7 @@ screenshots were made. It holds counts only, never arguments, text or window tit
 
 A browser batch that stops early is not a tool error, so it is counted separately:
 `browser_batches_stopped` with `browser_stops_by_reason` (`ambiguous`, `missing`,
-`disabled`, `wait_unmet`, `deadline`, `target_lost`, `uncertain` or `other`), and
+`disabled`, `wait_unmet`, `load_failed`, `deadline`, `target_lost`, `uncertain` or `other`), and
 `uncertain_deliveries` for steps whose delivery is unknown. `browser_waits_fixed`,
 `browser_waits_for_condition` and `browser_fixed_wait_seconds` show how much time
 went into fixed pauses rather than waiting for a text, a selector or the page to

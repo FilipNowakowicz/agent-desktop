@@ -56,6 +56,21 @@ class SlowPage(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(COOKIE_PAGE)
             return
+        if self.path == "/file":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", 'attachment; filename="f.bin"')
+            self.send_header("Content-Length", "2000")
+            self.end_headers()
+            self.wfile.write(b"x" * 1000)
+            self.wfile.flush()
+            self.server.requested.set()
+            self.server.release.wait(SLOW_SECONDS)
+            try:
+                self.wfile.write(b"x" * 1000)
+            except OSError:
+                pass  # the browser closed with the session
+            return
         self.server.requested.set()
         self.server.release.wait(SLOW_SECONDS)
         body = b"<title>Slow</title><p id='done'>loaded</p>"
@@ -131,6 +146,21 @@ class TakeoverDuringLongStepTests(unittest.TestCase):
         self.assertIn("taking control", result["error"])
         server.release.set()
         core.request(self.session, "release")
+
+    def test_take_during_a_slow_download(self):
+        server, url = self.slow_server()
+        self.browser("start", url="about:blank")
+        outcome = self.take_during(
+            "download",
+            "browser",
+            server.requested.is_set,
+            action="download",
+            url=url.replace("/slow", "/file"),
+        )
+        result = outcome["result"]
+        self.assertTrue(result["uncertain"], result)
+        self.assertTrue(result["interrupted"], result)
+        self.assertNotIn("downloaded", result)
 
     def test_a_job_stops_uncertain_at_an_interrupted_open(self):
         server, url = self.slow_server()

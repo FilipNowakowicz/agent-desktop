@@ -15,7 +15,8 @@ from pathlib import Path
 from unittest import mock
 
 from agent_desktop import core
-from agent_desktop.worker import Worker, owned_processes, pdf_name
+from agent_desktop.browser import Interrupted
+from agent_desktop.worker import HumanControl, Worker, owned_processes, pdf_name
 
 BODY = b"%PDF-1.4\n" + bytes(range(256)) * 400
 
@@ -178,6 +179,18 @@ class DownloadTests(unittest.TestCase):
         worker.info = {"mode": "host"}
         with self.assertRaisesRegex(ValueError, "private sessions"):
             self.download(worker)
+
+    def test_a_person_taking_control_stops_reading_a_pdf(self):
+        worker = fake_worker(self.home, None)
+        bridge = worker.browser[0]
+        bridge.command.side_effect = Interrupted("script.callFunction")
+        with self.assertRaisesRegex(HumanControl, "PDF was not saved"):
+            worker.browser_pdf(
+                bridge, "context", None, self.home, time.monotonic(), 5, None
+            )
+        self.assertIs(
+            bridge.command.call_args.kwargs["interrupt"].__func__, Worker.interrupted
+        )
 
     def test_without_a_url_only_a_shown_pdf_is_saved(self):
         worker = fake_worker(self.home, like_firefox("x.pdf"))

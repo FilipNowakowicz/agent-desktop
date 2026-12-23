@@ -415,7 +415,12 @@ since download links often carry a signed query.
 The download is recognised as the one new file in `~/Downloads` with no `.part`
 file beside it and a stable size, so start downloads one at a time. If the URL loads a
 page instead (a login redirect, or another type Firefox shows itself), `download` says
-so and nothing is saved. If the timeout passes mid-transfer, it says so: the transfer
+so and nothing is saved. If fewer bytes arrive than the server announced, `download`
+fails, names the partial file in `~/Downloads` and does not write `to_file`. Some servers
+announce no length and end the file by closing the connection (HTTP/1.0, or 1.1 without
+chunks). A cut-off transfer then looks complete even to Firefox, so the receipt adds
+`completeness: "unknown: ..."`: check that the file opens, or compare its size or checksum
+with the source. If the timeout passes mid-transfer, it says so: the transfer
 continues in the background, and the download should not be started again. If a person
 takes control meanwhile, the reply is `uncertain` and `interrupted`: the file may still
 arrive, so look in `~/Downloads` first. Private sessions only.

@@ -167,7 +167,7 @@ def evaluate(session, predicate, controller=None):
 def file_check(session, info, predicate):
     name = predicate["path"]
     path = (
-        (Path(info.get("home") or core.session_path(session) / "home") / name[2:])
+        core.session_home(session, info) / name[2:]
         if name.startswith("~/")
         else Path(name)
     )

@@ -5,6 +5,17 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — `wait` finds `~/` files in a session with a profile
+
+`desktop_wait` and `expect` with `file="~/..."` looked in the session's own directory.
+With a profile the home is the profile's, so the file was never found and the wait
+always timed out. An old file in the session's directory could also satisfy it. The
+checks of durable jobs and `home()` in scripts were right; all three now share one
+function.
+
+Validation: a new test in `tests/test_wait.py` fails on the old code. Full suite: see the
+pull request.
+
 ## 2026-12-23 — A full disk does not end a session at hand-back
 
 Found by a search for bugs that cost the person most. Taking and returning control write

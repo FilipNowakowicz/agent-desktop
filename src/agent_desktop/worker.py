@@ -2,6 +2,7 @@
 
 import base64
 import ctypes
+import errno
 import fcntl
 import hashlib
 import hmac
@@ -205,6 +206,14 @@ LINEAGE_FILE = "processes.json"
 LINEAGE_INTERVAL = 0.5
 
 
+def log_line(message):
+    """A line in the session log. On a full disk it is lost, never raised."""
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
 class SubtreeWatch:
     """The live descendants of `root`, a subreaper, kept up to date cheaply.
 
@@ -263,7 +272,7 @@ def record_lineage(root, guardian, stop):
                 temporary.replace(path)
                 last = members
             except OSError as error:  # a full disk: try again next time
-                print(f"Process record not written: {error}", file=sys.stderr)
+                log_line(f"Process record not written: {error}")
         if stop.wait(LINEAGE_INTERVAL):
             return
 
@@ -640,6 +649,40 @@ def private_path(home, to_file):
     return path
 
 
+def place_file(source, destination, overwrite):
+    """Move a finished download to `destination`, whole or not at all.
+
+    An existing file is replaced only with `overwrite`, and only once the new one
+    is complete: another filesystem gets a copy beside the destination first.
+    """
+
+    def check():
+        if os.path.lexists(destination) and not overwrite:
+            raise ValueError(f"{destination} exists; pass overwrite to replace it")
+
+    check()
+    os.chmod(source, 0o600)
+    try:
+        os.replace(source, destination)
+        return
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+    temporary = destination.with_name(f".{uuid.uuid4().hex}.part")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        with (
+            open(source, "rb") as reader,
+            os.fdopen(os.open(temporary, flags, 0o600), "wb") as writer,
+        ):
+            shutil.copyfileobj(reader, writer, 1 << 20)
+        check()  # it may have appeared during the copy
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    source.unlink()
+
+
 MAX_NEW_FOLDERS = 3  # missing levels private_path creates outside the home
 SECRET_BYTES = 64 * 1024
 SECRET_SHORT = 16  # send describes a shorter value only by its size
@@ -950,6 +993,7 @@ class Worker:
     held_since = None  # when keys were last held down
     bind_layout_cache = None
     nested_layout_cache = None
+    control_unsaved = False  # session.json lacks the latest control state
 
     def __init__(self, root):
         self.root = root
@@ -2251,12 +2295,17 @@ class Worker:
         if cookie_count is not None:
             result["cookies"] = cookie_count
         if to_file is not None:
+            overwrite = request.get("overwrite") is True
+            # An existing file stays until the new value is completely written.
+            replacing = overwrite and path.is_file() and not path.is_symlink()
+            target = path.with_name(f".{uuid.uuid4().hex}.part") if replacing else path
             if self.effects:
                 self.effects.hide(path)
+                self.effects.hide(target)
             flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
-            flags |= os.O_TRUNC if request.get("overwrite") is True else os.O_EXCL
+            flags |= os.O_TRUNC if overwrite and not replacing else os.O_EXCL
             try:
-                descriptor = os.open(path, flags, 0o600)
+                descriptor = os.open(target, flags, 0o600)
             except FileExistsError:
                 raise ValueError(
                     f"{path} exists; pass overwrite to replace it"
@@ -2268,10 +2317,13 @@ class Worker:
                     os.fchmod(descriptor, 0o600)
                     # A plain os.write can stop short on a full disk.
                     file.write(value)
+                if replacing:
+                    os.replace(target, path)
             except OSError as error:
                 # Never leave part of a value that looks like all of it.
-                path.unlink(missing_ok=True)
-                raise ValueError(f"Not written: {error}; {path} removed") from None
+                target.unlink(missing_ok=True)
+                state = "is unchanged" if replacing else "removed"
+                raise ValueError(f"Not written: {error}; {path} {state}") from None
             return {**result, "to_file": str(path)}
         try:
             # Its own process group, so stopping it also stops its children.
@@ -2452,6 +2504,8 @@ class Worker:
         destination = None
         if request.get("to_file") is not None:
             destination = private_path(home, request["to_file"])
+            if destination.is_dir():
+                raise ValueError(f"{destination} is a folder; to_file names a file")
             if destination.exists() and request.get("overwrite") is not True:
                 raise ValueError(f"{destination} exists; pass overwrite to replace it")
         folder = home / "Downloads"
@@ -2499,7 +2553,20 @@ class Worker:
                 raise ValueError(f"The download did not start: {error}") from None
         last = {}
         while True:
-            time.sleep(0.25)
+            look = time.monotonic() + 0.25
+            while time.monotonic() < look:
+                if self.interrupted():
+                    return {
+                        "delivered": None,
+                        "uncertain": True,
+                        "interrupted": True,
+                        "context": context,
+                        "error": "A person is taking control; the download was "
+                        "asked for and may still finish in ~/Downloads. " + TAKEN_OVER,
+                        "recovery": "When control returns, look in ~/Downloads "
+                        "before starting it again.",
+                    }
+                time.sleep(0.05)
             now = entries()
             partial = {n: v for n, v in now.items() if n.endswith(".part")}
             new = {
@@ -2562,8 +2629,13 @@ class Worker:
                 digest.update(block)
         size = path.stat().st_size
         if destination is not None:
-            shutil.move(path, destination)
-            os.chmod(destination, 0o600)
+            try:
+                place_file(path, destination, request.get("overwrite") is True)
+            except (OSError, ValueError) as error:
+                raise ValueError(
+                    f"Downloaded, but not moved to to_file: {error}. The complete "
+                    f"file is {path}"
+                ) from None
             path = destination
         return {
             "downloaded": True,
@@ -2635,7 +2707,13 @@ class Worker:
                         "resultOwnership": ownership,
                     },
                     timeout=remaining,
+                    interrupt=self.interrupted,
                 )
+            except browser.Interrupted:
+                raise HumanControl(
+                    "A person is taking control; the PDF was not saved. Wait with "
+                    "desktop_control until control returns, then download it again."
+                ) from None
             except TimeoutError:
                 raise ValueError(
                     f"The PDF was not saved within {timeout:g} s; nothing was saved"
@@ -3333,13 +3411,23 @@ class Worker:
         raise ValueError("Lease action must be acquire or release")
 
     def save_control(self):
+        """Record who has control. The worker's own state decides, so a record that
+        cannot be written (a full disk) must not end the session or leave a take
+        or a release half done; serve() tries again until it is written."""
         self.info["control"] = {
             "owner": self.control["owner"],
             "request": self.control["request"],
             # How control last came back (for `events`); no content.
             "last": self.control["last"],
         }
-        write_manifest(self.root, self.info)
+        try:
+            write_manifest(self.root, self.info)
+        except OSError as error:
+            if not self.control_unsaved:
+                log_line(f"Control state not saved, trying again: {error}")
+            self.control_unsaved = True
+        else:
+            self.control_unsaved = False
 
     def start_vnc(
         self, wayvnc, endpoint, control_socket, interactive=False, keyboard=None
@@ -3650,7 +3738,7 @@ class Worker:
             self.control.update(owner="human", since=time.time())
             self.control["epoch"] += 1
             self.save_control()
-            print("Control taken by a person", file=sys.stderr, flush=True)
+            log_line("Control taken by a person")
         return {**self.control_state(), "socket": str(endpoint)}
 
     def release(self, how, force=False):
@@ -3661,7 +3749,7 @@ class Worker:
                 clear_selection(self.info["wayland_display"])
                 cleared = True
             except (OSError, RuntimeError) as error:
-                print(f"Clipboard not cleared: {error}", file=sys.stderr, flush=True)
+                log_line(f"Clipboard not cleared: {error}")
                 if not force:
                     self.control["release_error"] = f"clipboard not cleared: {error}"
                     self.save_control()
@@ -3697,7 +3785,7 @@ class Worker:
             if login and login.get("swapped"):
                 self.control["last"]["browser"] = self.restore_bridge(login)
                 self.save_control()
-            print(f"Control returned to the agent: {how}", file=sys.stderr, flush=True)
+            log_line(f"Control returned to the agent: {how}")
         return self.control_state()
 
     def pointer(self):
@@ -4544,6 +4632,8 @@ class Worker:
                 self.trim_logs()
                 reap_orphans(self.tracked())
                 self.note_exits()
+                if self.control_unsaved:
+                    self.save_control()
                 if self.compositor.poll() is not None:
                     raise RuntimeError("Private compositor crashed")
                 if (

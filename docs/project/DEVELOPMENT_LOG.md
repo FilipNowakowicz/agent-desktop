@@ -23,6 +23,19 @@ and 14 busy loops each: 14 of 600 runs failed before, 0 of 600 after. A new test
 guardian still while `destroy` asks: 14 of 14 fail on the old code, 60 of 60 pass now.
 Full suite: see the pull request.
 
+## 2026-12-23 — Checks keeps the logs of failed Firefox tests
+
+In Checks run 51181815355 (Ubuntu, first attempt) a browser test found no Firefox right
+after `start`, and nothing was kept to say why: only the runtime tests copied their files
+to the uploaded directory. With these logs the cause showed at once in a reproduction:
+the exit code was null and Firefox's log empty, so it was still starting. The browser, frame, settling, download and save tests,
+and the modules that reuse the browser fixture, now leave the session and application
+logs, the applications' exit codes and the names of any crash dumps there. No profile,
+page, screenshot or dump. The upload still happens only when a test fails.
+
+Validation on the build worker: 30 Firefox tests left 604 KB in total, with Firefox's own
+output and its exit code; no file contained the words token, secret or password.
+
 ## 2026-12-23 — The README followed by a first-time user, on 0.2.0 from PyPI
 
 Clean cloud images in QEMU/KVM on the build worker, not containers: Ubuntu 24.04.5,

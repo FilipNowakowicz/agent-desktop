@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from test_runtime import wait_for
+from test_runtime import keep_logs, wait_for
 
 from agent_desktop import browser as bidi
 from agent_desktop import core, mcp_server
@@ -56,6 +56,7 @@ class BrowserTests(unittest.TestCase):
         self.page.write_text(PAGE)
 
     def tearDown(self):
+        keep_logs(self, self.root, self.session)
         core.destroy(self.session)
         wait_for(lambda: not owned_processes(self.token))
         for key, value in self.previous.items():

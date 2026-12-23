@@ -471,6 +471,26 @@ class BrowserTests(unittest.TestCase):
         state = self.browser("find", selector="#lost")["items"][0]
         self.assertFalse(state.get("checked"))
 
+    def test_clicks_on_a_page_that_scrolls_smoothly(self):
+        # The page animates scrollIntoView, so right after it an element far down
+        # was still outside the viewport and refused as off-screen.
+        page = self.root / "smooth.html"
+        page.write_text(
+            '<!doctype html><meta charset="utf-8"><title>Smooth</title>'
+            "<style>html{scroll-behavior:smooth}</style>"
+            '<div style="height:6000px"></div>'
+            '<button id="low" onclick="out.textContent += \'low \'">Low</button>'
+            '<div style="height:6000px"></div>'
+            '<input id="field"><p id="out"></p>'
+        )
+        self.browser("start", url=page.as_uri())
+        self.browser("click", selector="#low")
+        self.browser("fill", selector="#field", value="typed")
+        self.browser("click", selector="#low")
+        self.assertEqual(self.browser("text", selector="#out")["text"], "low low")
+        field = self.browser("find", selector="#field")["items"][0]
+        self.assertEqual(field["value"], "typed")
+
     def test_find_and_wait_hide_a_generated_token(self):
         # The 2026-11-20 field report: a find over a token dialog returned the
         # token. Its text is hidden, the dialog names the cover of a refused

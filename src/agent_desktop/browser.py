@@ -233,7 +233,7 @@ class Interrupted(RuntimeError):
 UNCOVERED = """(e, fx, fy) => {
   let x, y;
   if (fx === null) {
-    e.scrollIntoView({block: "center", inline: "center"});
+    e.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
     const rect = [...e.getClientRects()].find((r) => r.width && r.height);
     if (!rect) return null;
     x = (Math.max(rect.left, 0) + Math.min(rect.right, innerWidth)) / 2;
@@ -247,7 +247,7 @@ UNCOVERED = """(e, fx, fy) => {
     };
     at();
     if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) {
-      e.scrollIntoView({block: "center", inline: "center"});
+      e.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
       at();
     }
   }
@@ -283,9 +283,11 @@ UNCOVERED = """(e, fx, fy) => {
 # Runs in the page: the element itself when its centre is in the viewport after
 # scrolling, else its label (or aria-labelledby element) when that one is, else
 # null. A visually hidden input sits far off-screen; its label takes the click.
+# Scrolling is instant here and below: on a page with scroll-behavior: smooth it
+# would still be under way when the position is read.
 CLICK_POINT = """(e) => {
   const inside = (n) => {
-    n.scrollIntoView({block: "center", inline: "center"});
+    n.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
     const r = n.getBoundingClientRect();
     const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
     return x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
@@ -299,7 +301,7 @@ CLICK_POINT = """(e) => {
   for (const l of labels) {
     if (l.getClientRects().length && inside(l)) return l;
   }
-  e.scrollIntoView({block: "center", inline: "center"});
+  e.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
   return null;
 }"""
 
@@ -884,7 +886,8 @@ class Browser:
 
     def click(self, context, element):
         self.call(
-            "(e) => e.scrollIntoView({block: 'center', inline: 'center'})",
+            "(e) => e.scrollIntoView("
+            "{block: 'center', inline: 'center', behavior: 'instant'})",
             [element],
             context,
         )

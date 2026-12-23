@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Fixed:** on pages that scroll smoothly, `desktop_browser` refused to click or fill
+  elements outside the visible part as `off-screen`.
 - **Fixed:** `destroy` could fail with "Session unavailable" when the session's processes
   had just been killed and were still exiting. It now waits for them and cleans up.
 - **Fixed:** Alt and a letter opened the File menu instead of the right one in GTK 3

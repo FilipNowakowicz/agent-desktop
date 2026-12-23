@@ -56,7 +56,7 @@ agent-desktop` installs a newer version.
   server use it automatically:
 
   ```sh
-  nix build "github:FilipNowakowicz/agent-desktop/v0.2.1?dir=runtime/nix" \
+  nix build "github:FilipNowakowicz/agent-desktop/v0.2.2?dir=runtime/nix" \
     --out-link ~/.local/share/agent-desktop/runtime
   ```
 
@@ -66,7 +66,7 @@ agent-desktop` installs a newer version.
 - **Ubuntu 24.04** (the script installs packages, with `sudo` unless you are root):
 
   ```sh
-  curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.2.1/runtime/install-ubuntu.sh
+  curl -LO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.2.2/runtime/install-ubuntu.sh
   sh install-ubuntu.sh
   ```
 

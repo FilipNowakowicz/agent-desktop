@@ -13,8 +13,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Install Agent Desktop and its runtime
         run: |
-          uv tool install agent-desktop==0.2.1
-          curl -fsSLO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.2.1/runtime/install-ubuntu.sh
+          uv tool install agent-desktop==0.2.2
+          curl -fsSLO https://raw.githubusercontent.com/FilipNowakowicz/agent-desktop/v0.2.2/runtime/install-ubuntu.sh
           sh install-ubuntu.sh
           agent-desktop doctor --smoke
       - name: Install the application under test

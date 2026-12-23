@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.2.2 - 2026-12-23
 
 - **Fixed:** `to_file` could lose an existing file, or leave part of one, when the disk
   filled up during a `download` or a `send` with `overwrite`; a file that appeared

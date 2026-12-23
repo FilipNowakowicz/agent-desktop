@@ -16,6 +16,9 @@ version may change commands, tool arguments or replies.
   value instead of its name, or the reverse for `text`, and which argument to use.
 - `desktop_browser` says when its Firefox has ended, with the exit code, instead of only
   that none is running.
+- **Fixed:** when Firefox needed more than 30 s to start, the next `desktop_browser` action
+  said that none was running, and another `start` launched a second one. Both now wait
+  for the one that is starting.
 
 ## 0.2.0 - 2026-12-22
 

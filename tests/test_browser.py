@@ -315,6 +315,29 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(summary["browser_waits_for_condition"], 1)
         self.assertEqual(summary["browser_fixed_wait_seconds"], 0.2)
 
+    def test_an_action_waits_for_a_firefox_that_is_still_starting(self):
+        # From a cold disk Firefox has needed more than the 30 s that start waits.
+        slow = self.root / "bin" / "firefox"
+        slow.parent.mkdir()
+        slow.write_text(f'#!/bin/sh\nsleep 33\nexec {shutil.which("firefox")} "$@"\n')
+        slow.chmod(0o700)
+        path = f"{slow.parent}{os.pathsep}{os.environ['PATH']}"
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            session = core.create()["session"]
+        try:
+            request = functools.partial(core.request, session, "browser")
+            started = request(action="start", url=self.page.as_uri())
+            self.assertTrue(started["uncertain"], started)
+            waited = request(action="wait", selector="#fullname", timeout=20)
+            self.assertTrue(waited["satisfied"], waited)
+            applications = core.request(session, "status")["applications"]
+            self.assertEqual(len(applications), 1)
+            self.assertIn("still starting", started["error"])
+        finally:
+            token = core.manifest(session)["token"]
+            core.destroy(session)
+            wait_for(lambda: not owned_processes(token))
+
     def test_start_as_a_named_controller(self):
         # MCP clients name a controller; the request takes the lease, and the
         # Firefox launch inside start (and inside steps) must run as its holder.

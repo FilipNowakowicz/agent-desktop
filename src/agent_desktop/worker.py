@@ -681,6 +681,13 @@ def unknown_browser_action(action):
     return message
 
 
+# One request's wait for a Firefox launched by `start` to open its port.
+FIREFOX_START_SECONDS = 30
+STILL_STARTING = (
+    f"Firefox did not open its BiDi port in {FIREFOX_START_SECONDS} s. It is still "
+    "starting: the next browser action waits for it, so do not launch another."
+)
+
 # The checked state of a clicked toggle: a checkbox, radio or switch, or the one
 # a clicked label controls. "true", "false" or "mixed"; null for anything else.
 TOGGLE_STATE = (
@@ -979,6 +986,7 @@ class Worker:
         self.effects = None
         self.keysyms = None
         self.browser = None  # (BiDi connection, Firefox pid) once started
+        self.starting = None  # application id of the last Firefox launched for it
         self.restarted_browser = False
         self.clicked_at = 0.0  # monotonic end of the latest click
         self.screenshot_at = 0.0  # monotonic start of the latest screenshot
@@ -1674,9 +1682,10 @@ class Worker:
         if controller is not None:
             launch["controller"] = controller
         started = self.handle(launch)
-        process = self.apps[started["application"]]
+        self.starting = started["application"]
+        process = self.apps[self.starting]
         log = Path(started["logs"])
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + FIREFOX_START_SECONDS
         while True:
             found = BIDI_LISTENING.search(log.read_text(errors="replace"))
             if found:
@@ -1700,7 +1709,7 @@ class Worker:
                     )
                 )
             if time.monotonic() > deadline:
-                raise TimeoutError("Firefox did not open its BiDi port in 30 s." + snap)
+                raise TimeoutError(STILL_STARTING + snap)
             time.sleep(0.2)
         self.browser = (browser.Browser(found.group(1)), process.poll)
         return self.browser[0]
@@ -1742,6 +1751,19 @@ class Worker:
                 if found:
                     self.browser = (browser.Browser(found.group(1)), process.poll)
                     return True
+        # `start` may have given up on a Firefox that is still on its way: from a
+        # cold disk it can need more than one request's wait. Never launch another.
+        process = self.apps.get(self.starting)
+        deadline = time.monotonic() + FIREFOX_START_SECONDS
+        while process is not None and process.poll() is None:
+            log = self.root / f"app-{self.starting}.log"
+            found = BIDI_LISTENING.search(log.read_text(errors="replace"))
+            if found:
+                self.browser = (browser.Browser(found.group(1)), process.poll)
+                return True
+            if time.monotonic() > deadline:
+                raise TimeoutError(STILL_STARTING)
+            self.pause(0.2)
         return False
 
     def no_firefox(self):

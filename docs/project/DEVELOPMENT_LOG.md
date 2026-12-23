@@ -46,6 +46,20 @@ and an agent's own task in Claude Code (needs an account; MCP calls came from th
 SDK). On Arch, the `nix` package failed with "/nix/store: No such file or directory"
 just after its daemon was enabled; not investigated, and not our packaging.
 
+## 2026-12-23 — The dataset test lets a saved dialog close by itself
+
+One of two causes found for "element not found" in `test_dataset_workflow` under load; the
+other is in the bridge's click and has its own change. This one is the test's. After the
+helper is killed with a save in flight, the driver looks for a leftover dialog and clicks
+its Cancel. The save can return in between and close the dialog, and the bridge rightly
+refuses the click ("The element changed while it was looked up" or "No visible element
+matches"). The driver now accepts a refused click if the button is gone, and still fails
+if it is there. An uncertain delivery is never accepted.
+
+Seen once with the test unmodified except for a varied modal delay, under load. With the
+gap forced (saves of 2 s, the killed helper's last wait left out, 2.5 s between look and
+click) the old driver failed 6 of 8 runs and the new one 0 of 8. No product code changed.
+
 ## 2026-12-23 — Alt and a letter opens the right menu in GTK 3
 
 Two agents in the application-testing trial saw Alt+E and Alt+S open Mousepad's File menu.

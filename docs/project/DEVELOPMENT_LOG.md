@@ -5,6 +5,16 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Usage review for 12-17 to 12-23
+
+[Report](../trials/2026-12-23-app-tests-and-account-pages.md): 183 calls in 8 transcripts
+and 94 in the six application-testing runs. Two problems have a small fix, each in its own
+pull request: clicks refused as off-screen on pages that scroll smoothly, and a session
+list that grew to 26,000 characters. Two need the maintainer: Mesa for GPU sessions on
+NixOS (3 of 3 creates failed again), and the BiDi port on their own Firefox. The lost BiDi
+connections and placeholder session ids of the last report did not recur. Documentation
+only; no tests were run.
+
 ## 2026-12-23 — Destroy waits for a killed supervisor to finish exiting
 
 `test_destroy_recovers_session_without_supervisors` failed once with "connection refused"

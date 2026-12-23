@@ -2206,9 +2206,24 @@ def destroy(session):
         return {"session": session, "status": "stopped"}
     try:
         request(session, "destroy")
-    except DesktopError:
+    except DesktopError as error:
+        # Nobody listens any more: the worker has died, and it or the guardian,
+        # which stops what the session left behind, may still be exiting.
+        if "worker_pid" in info and isinstance(
+            error.__cause__, (ConnectionRefusedError, FileNotFoundError)
+        ):
+            deadline = time.monotonic() + 15
+            while supervisor_alive(info) and time.monotonic() < deadline:
+                time.sleep(0.05)
         if supervisor_alive(info):
             raise
+        info = manifest(session)
+        if info["status"] == "stopped":
+            return {
+                "session": session,
+                "status": "stopped",
+                "runtime_removed": not Path(info["runtime"]).exists(),
+            }
         return recover(session, info)
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:

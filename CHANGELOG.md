@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Fixed:** `destroy` could fail with "Session unavailable" when the session's processes
+  had just been killed and were still exiting. It now waits for them and cleans up.
 - **Fixed:** Alt and a letter opened the File menu instead of the right one in GTK 3
   applications, if the pointer had not been moved in the session.
 - **Added:** `desktop_windows` and `agent-desktop windows` list launched applications

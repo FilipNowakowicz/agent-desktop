@@ -161,12 +161,24 @@ class Driver:
 
     def settle(self):
         """Dismiss the expiry modal or a leftover dialog, never by signing out."""
-        if self.browser("find", selector="#stay")["count"]:
-            self.browser("click", selector="#stay")
-            self.log.append("stayed signed in")
-        if self.browser("find", selector="#cx")["count"]:
-            self.browser("click", selector="#cx")
-            self.log.append("cancelled a leftover dialog")
+        self.dismiss("#stay", "stayed signed in")
+        self.dismiss("#cx", "cancelled a leftover dialog")
+
+    def dismiss(self, button, note):
+        if not self.browser("find", selector=button)["count"]:
+            return
+        try:
+            self.browser("click", selector=button)
+        except core.DeliveryUnknown:
+            raise
+        except core.DesktopError:
+            # A save in flight closes its own dialog when it returns, also between
+            # the look and the click: the click is refused and nothing is left to
+            # dismiss. A button that is still there is a real failure.
+            if self.browser("find", selector=button)["count"]:
+                raise
+            note = "a dialog closed by itself"
+        self.log.append(note)
 
     def go_to(self, number):
         for _ in range(20):

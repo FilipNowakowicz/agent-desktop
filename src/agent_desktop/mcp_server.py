@@ -412,15 +412,15 @@ def desktop_profiles(
 def desktop_status(session: str | None = None, logs: bool = False) -> dict:
     """Get a session's health, profile, controller and application exit codes.
 
-    Without session, list every session with its mode, status and controller,
-    e.g. to find one left from earlier work. logs=true adds bounded compositor
-    and application log tails; they are kept after a session stops or fails
-    to start, so use it to see why.
+    Without session, list sessions with mode, status and controller, e.g. to
+    find one left from earlier work: all that have not ended and the 10 newest
+    that have. logs=true adds bounded compositor and application log tails;
+    they are kept after a session stops or fails to start, so use it to see why.
     """
     if session is None:
         if logs:
             raise core.DesktopError("logs needs a session")
-        return {"sessions": core.sessions()}
+        return core.recent_sessions()
     if not logs:
         return call(session, "status")
     try:

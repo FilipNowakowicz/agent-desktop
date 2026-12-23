@@ -69,6 +69,10 @@ it can be a launcher that handed over to another process, or an application that
 at once. At most 10 are listed, newest first. Firefox restarts made by the session for a
 person's login are left out; `status` lists every application.
 
+`desktop_status` without `session` lists every session that has not ended and the 10
+newest that have. `older_ended_sessions` counts the rest, whose records stay until
+`prune`. `agent-desktop list` shows them all.
+
 ## MCP tools
 
 The MCP server offers 17 tools by default: `desktop_create`, `desktop_destroy`,
@@ -326,7 +330,10 @@ hit lies inside a dialog (`dialog`, `role=dialog` or `alertdialog`,
 `aria-modal`), the dialog is named; when it is a backdrop, an open dialog
 elsewhere on the page is named after it, for example
 `covered: the element is under div.backdrop; a dialog is open: div[role=dialog]
-("Security check") "Remind me later"`.
+("Security check") "Remind me later"`. If something opens over the match just as
+the click is sent, the click is stopped before the page receives it and refused
+the same way (the pointer has moved). A cover that opens at that moment in an
+enclosing document, over a frame, is not seen.
 
 **Frames.** `find`, `wait`, `text`, `click`, `fill`, `select`, `save` and `send`
 also search the tab's iframes, same-origin and cross-origin alike (support chat

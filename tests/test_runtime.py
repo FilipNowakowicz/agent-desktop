@@ -47,6 +47,29 @@ def unique_duration():
     return f"{time.time_ns() % 10**6 + 10**6}.5"
 
 
+def keep_logs(test, root, session):
+    """Copy a session's logs and its applications' exit codes to
+    DESKTOP_TEST_ARTIFACTS, which CI uploads on failure. Call it in tearDown before
+    destroy. Logs only: no profile, page or screenshot."""
+    keep = os.environ.get("DESKTOP_TEST_ARTIFACTS")
+    if not keep:
+        return
+    target = Path(keep) / test.id()
+    target.mkdir(parents=True, exist_ok=True)
+    try:
+        applications = core.request(session, "status")["applications"]
+        (target / "applications.json").write_text(json.dumps(applications, indent=2))
+    except core.DesktopError as error:
+        (target / "applications.json").write_text(json.dumps({"error": str(error)}))
+    state = Path(root) / "state" / session
+    for log in state.glob("*.log"):
+        shutil.copy(log, target)
+    # Names only: a crash dump holds the browser's memory.
+    dumps = [str(p.relative_to(state)) for p in state.rglob("*.dmp")]
+    if dumps:
+        (target / "crash-dumps.txt").write_text("\n".join(dumps) + "\n")
+
+
 def sleeping(duration):
     found = []
     for path in Path("/proc").iterdir():

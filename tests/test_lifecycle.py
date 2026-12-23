@@ -5,6 +5,7 @@ the same command line as a process inside it, and checks that only the
 session's own processes were stopped. Private sessions only.
 """
 
+import asyncio
 import functools
 import hashlib
 import http.server
@@ -24,7 +25,7 @@ from pathlib import Path
 from test_runtime import running, sleeping, unique_duration, wait_for
 from test_takeover import connect
 
-from agent_desktop import core, operations, viewer
+from agent_desktop import core, mcp_server, operations, viewer
 from agent_desktop.worker import (
     LINEAGE_FILE,
     boot_id,
@@ -927,6 +928,26 @@ class OlderRecordTests(RecordCase):
             sorted(pruned["removed"]), sorted([stopped, failed, abandoned])
         )
         self.assertEqual(core.sessions(), [])
+
+    def test_status_lists_only_the_newest_ended_sessions(self):
+        # Every session ever stopped was listed: 26,000 characters in one reply.
+        now = time.time()
+        ended = [
+            self.record("failed" if i % 5 == 0 else "stopped", created_at=now - i)
+            for i in range(25)
+        ]
+        abandoned = self.record("ready", worker_pid=2**22 + 1, guardian_pid=2**22 + 2)
+        reply = asyncio.run(mcp_server.desktop_status())
+        listed = [s["session"] for s in reply["sessions"]]
+        self.assertEqual(sorted(listed), sorted([abandoned, *ended[:10]]))
+        self.assertEqual(reply["older_ended_sessions"], 15)
+        self.assertEqual(len(core.sessions()), 26)  # the CLI's list has them all
+
+    def test_status_with_few_sessions_leaves_nothing_out(self):
+        session = self.record("stopped")
+        reply = asyncio.run(mcp_server.desktop_status())
+        self.assertEqual([s["session"] for s in reply["sessions"]], [session])
+        self.assertNotIn("older_ended_sessions", reply)
 
     def test_profile_with_an_older_abandoned_session(self):
         session = self.record(

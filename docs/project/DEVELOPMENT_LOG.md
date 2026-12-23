@@ -5,6 +5,20 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — The session list stops growing with use
+
+From the usage review of 12-17 to 12-23: one `desktop_status` without a session returned
+26,000 characters, the largest reply of the period, and none of it was needed. It listed
+about 190 sessions, all ended. Records stay until `prune`, so every such call costs more
+over time.
+
+The tool now lists every session that has not ended and the 10 newest that have (by
+creation time), and counts the rest in `older_ended_sessions`. A session that is ready or
+whose supervisors are gone is never left out. `agent-desktop list` is unchanged. Records
+are not deleted: that stays with `prune`.
+
+Validation: `tests/test_lifecycle.py` with 25 ended records and an abandoned one; it fails
+on the old code. Full suite: see the pull request.
 ## 2026-12-23 — Clicks on pages that scroll smoothly
 
 From the usage review of 12-17 to 12-23. An agent reading a public page was refused four

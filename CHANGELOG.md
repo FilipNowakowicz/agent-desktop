@@ -5,6 +5,9 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Changed:** `desktop_status` without a session lists only the 10 newest sessions that
+  have ended, with the number left out in `older_ended_sessions`. Sessions that have not
+  ended are all listed, and `agent-desktop list` still shows every record.
 - **Fixed:** on pages that scroll smoothly, `desktop_browser` refused to click or fill
   elements outside the visible part as `off-screen`.
 - **Fixed:** a `desktop_browser` click or fill could press a dialog that opened just as the

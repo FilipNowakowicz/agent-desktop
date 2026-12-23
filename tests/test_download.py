@@ -253,9 +253,9 @@ class Files(http.server.SimpleHTTPRequestHandler):
 )
 class RealFirefoxDownloadTests(unittest.TestCase):
     def setUp(self):
-        from test_runtime import wait_for
+        from test_runtime import keep_logs, wait_for
 
-        self.wait_for = wait_for
+        self.keep_logs, self.wait_for = keep_logs, wait_for
         self.temporary = tempfile.TemporaryDirectory(prefix="desktop-download-")
         self.root = Path(self.temporary.name)
         served = self.root / "served"
@@ -277,6 +277,7 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         self.token = core.manifest(self.session)["token"]
 
     def tearDown(self):
+        self.keep_logs(self, self.root, self.session)
         core.destroy(self.session)
         self.wait_for(lambda: not owned_processes(self.token))
         self.server.shutdown()

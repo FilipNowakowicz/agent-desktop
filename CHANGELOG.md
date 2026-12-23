@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.2.3 - 2026-12-23
 
 - **Security:** a name that is no key, such as a password sent to `desktop_key` by mistake,
   was kept in the session's private trace, job records and errors until `prune`. It is no

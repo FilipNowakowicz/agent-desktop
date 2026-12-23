@@ -2,6 +2,7 @@
 
 import base64
 import ctypes
+import errno
 import fcntl
 import hashlib
 import hmac
@@ -646,6 +647,40 @@ def private_path(home, to_file):
                 continue
             os.chmod(folder, 0o700)
     return path
+
+
+def place_file(source, destination, overwrite):
+    """Move a finished download to `destination`, whole or not at all.
+
+    An existing file is replaced only with `overwrite`, and only once the new one
+    is complete: another filesystem gets a copy beside the destination first.
+    """
+
+    def check():
+        if os.path.lexists(destination) and not overwrite:
+            raise ValueError(f"{destination} exists; pass overwrite to replace it")
+
+    check()
+    os.chmod(source, 0o600)
+    try:
+        os.replace(source, destination)
+        return
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+    temporary = destination.with_name(f".{uuid.uuid4().hex}.part")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        with (
+            open(source, "rb") as reader,
+            os.fdopen(os.open(temporary, flags, 0o600), "wb") as writer,
+        ):
+            shutil.copyfileobj(reader, writer, 1 << 20)
+        check()  # it may have appeared during the copy
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    source.unlink()
 
 
 MAX_NEW_FOLDERS = 3  # missing levels private_path creates outside the home
@@ -2260,12 +2295,17 @@ class Worker:
         if cookie_count is not None:
             result["cookies"] = cookie_count
         if to_file is not None:
+            overwrite = request.get("overwrite") is True
+            # An existing file stays until the new value is completely written.
+            replacing = overwrite and path.is_file() and not path.is_symlink()
+            target = path.with_name(f".{uuid.uuid4().hex}.part") if replacing else path
             if self.effects:
                 self.effects.hide(path)
+                self.effects.hide(target)
             flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
-            flags |= os.O_TRUNC if request.get("overwrite") is True else os.O_EXCL
+            flags |= os.O_TRUNC if overwrite and not replacing else os.O_EXCL
             try:
-                descriptor = os.open(path, flags, 0o600)
+                descriptor = os.open(target, flags, 0o600)
             except FileExistsError:
                 raise ValueError(
                     f"{path} exists; pass overwrite to replace it"
@@ -2277,10 +2317,13 @@ class Worker:
                     os.fchmod(descriptor, 0o600)
                     # A plain os.write can stop short on a full disk.
                     file.write(value)
+                if replacing:
+                    os.replace(target, path)
             except OSError as error:
                 # Never leave part of a value that looks like all of it.
-                path.unlink(missing_ok=True)
-                raise ValueError(f"Not written: {error}; {path} removed") from None
+                target.unlink(missing_ok=True)
+                state = "is unchanged" if replacing else "removed"
+                raise ValueError(f"Not written: {error}; {path} {state}") from None
             return {**result, "to_file": str(path)}
         try:
             # Its own process group, so stopping it also stops its children.
@@ -2461,6 +2504,8 @@ class Worker:
         destination = None
         if request.get("to_file") is not None:
             destination = private_path(home, request["to_file"])
+            if destination.is_dir():
+                raise ValueError(f"{destination} is a folder; to_file names a file")
             if destination.exists() and request.get("overwrite") is not True:
                 raise ValueError(f"{destination} exists; pass overwrite to replace it")
         folder = home / "Downloads"
@@ -2584,8 +2629,13 @@ class Worker:
                 digest.update(block)
         size = path.stat().st_size
         if destination is not None:
-            shutil.move(path, destination)
-            os.chmod(destination, 0o600)
+            try:
+                place_file(path, destination, request.get("overwrite") is True)
+            except (OSError, ValueError) as error:
+                raise ValueError(
+                    f"Downloaded, but not moved to to_file: {error}. The complete "
+                    f"file is {path}"
+                ) from None
             path = destination
         return {
             "downloaded": True,

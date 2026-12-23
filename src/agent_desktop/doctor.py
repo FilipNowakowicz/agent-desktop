@@ -236,7 +236,12 @@ def doctor(with_smoke=False):
             tool(name, True, f"part of the desktop runtime ({purpose})")
             for name, purpose in RUNTIME_TOOLS.items()
         ),
-        tool("Xwayland", False, "install Xwayland for X11 applications"),
+        tool(
+            "Xwayland",
+            False,
+            "install Xwayland for X11 applications; some versions of labwc "
+            "(0.9 on Fedora 44) do not start without it",
+        ),
         tool("wayvnc", False, "install wayvnc for `view` and `take`"),
         tool("vncviewer", False, "install TigerVNC's vncviewer for `view` and `take`"),
         firefox(),

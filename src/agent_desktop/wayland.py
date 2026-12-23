@@ -168,6 +168,8 @@ class VirtualPointer:
     pointer capability, and clients may miss input until they rebind.
     """
 
+    moved = False  # whether move() was ever called
+
     def __init__(self, display_path):
         self.connection = Connection(display_path)
         self.output = self.connection.watch_output()
@@ -202,6 +204,7 @@ class VirtualPointer:
             raise ValueError("Coordinates outside private desktop")
 
     def move(self, x, y):
+        self.moved = True
         width, height = self.size
         self.request(1, "IIIII", timestamp(), int(x), int(y), width, height)
         self.request(4)

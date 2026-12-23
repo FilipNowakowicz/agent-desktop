@@ -70,10 +70,22 @@ agent-desktop` installs a newer version.
   sh install-ubuntu.sh
   ```
 
+Fedora and Arch are not supported targets yet, but their own packages work:
+
+```sh
+# Fedora
+sudo dnf install labwc grim dbus-daemon xorg-x11-server-Xwayland \
+  foot wayvnc tigervnc at-spi2-core
+# Arch
+sudo pacman -Syu --needed labwc grim dbus xorg-xwayland \
+  foot wayvnc tigervnc at-spi2-core
+```
+
 **3. Firefox, for web pages** (optional). `desktop_browser` drives the Firefox on your
 PATH, which the runtime does not include. Ubuntu's own `firefox` package is a snap and
 does not work in a private session; install
 [Mozilla's package](https://github.com/FilipNowakowicz/agent-desktop/blob/main/runtime/INSTALL.md#firefox) instead.
+On Fedora and Arch, the distribution's `firefox` package works.
 
 **4. Check it.** This creates, captures and destroys a test session, and names
 anything missing from the runtime:
@@ -97,13 +109,14 @@ Other MCP clients run `agent-desktop-mcp` over stdio; see
 To work on the code instead, clone the repository, run
 `uv sync --managed-python --locked`, and prefix commands with `uv run`.
 
-On other distributions, install the same tools with the package manager:
+On other distributions, install the same tools with the package manager. These are
+names of tools; the packages are often called something else:
 
 | Dependency | Purpose |
 | --- | --- |
 | `labwc`, `grim`, `dbus-daemon` | Required: compositor, screenshots, private session bus |
 | `foot` | Terminal for the quick start and test fixtures |
-| `xwayland` | Optional X11 application support |
+| `Xwayland` | X11 application support. Optional, except that some versions of labwc (0.9 on Fedora 44) do not start without it |
 | `wayvnc`, TigerVNC `vncviewer` | Optional observer and interactive takeover |
 | `at-spi2-core` | Optional semantic UI access; coverage depends on the application |
 | Firefox, not as a snap | Optional web page access with `desktop_browser` |
@@ -137,7 +150,14 @@ agent-desktop destroy SESSION
 
 Headless mode is the default and opens no host window. Sessions persist when a
 CLI or MCP client exits; destroy them explicitly. The example types into the
-terminal without pressing Return. For guarded input, pass the screenshot's
+terminal without pressing Return.
+
+Applications get a private home directory, so `~` in that terminal is not your own
+home, and `destroy` deletes it. Save files you want to keep under an absolute path, such
+as `/home/you/report.txt`, or create the session with `--profile NAME`, which keeps its
+home for later sessions.
+
+For guarded input, pass the screenshot's
 `observation` token with `--observation`; its limits are explained in the
 [user guide](https://github.com/FilipNowakowicz/agent-desktop/blob/main/docs/USAGE.md).
 
@@ -145,6 +165,22 @@ Watch an existing headless session with `agent-desktop view SESSION`.
 Use `take SESSION` for an interactive handoff. `create --mode visible` instead
 opens a nested Wayland window: while focused it also receives your physical
 keyboard input, and closing it ends the session.
+
+## Uninstall
+
+Destroy running sessions first: they keep running without the package.
+
+```sh
+agent-desktop list
+agent-desktop destroy SESSION                  # for each one that is "ready"
+claude mcp remove --scope user agent-desktop   # if you added it to Claude Code
+uv tool uninstall agent-desktop
+```
+
+Logs, screenshots and named profiles, with their saved logins, stay in
+`~/.local/state/agent-desktop`; delete that directory to remove them. A Nix runtime is
+the link `~/.local/share/agent-desktop/runtime`. Packages installed for the runtime stay
+until you remove them with the package manager.
 
 ## Use it from an agent
 

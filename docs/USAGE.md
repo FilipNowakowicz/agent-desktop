@@ -6,10 +6,12 @@ targets an explicit session identifier. For a first session, start with the
 
 ## Use a persistent desktop
 
-Complete the [installation steps](../README.md#installation), then run:
+Complete the [installation steps](../README.md#installation). The commands in this guide
+start with `uv run`, for a checkout of the repository (after
+`uv sync --managed-python --locked`). If you installed the package with
+`uv tool install`, leave `uv run` out:
 
 ```sh
-uv sync --managed-python --locked
 uv run agent-desktop create
 # Optional alternative: create --mode visible opens a host window.
 # Commands return JSON. Use the returned session identifier:
@@ -57,6 +59,15 @@ TigerVNC's graphical client needs a host X11 display or Xwayland; the applicatio
 inside the private desktop remain native Wayland. Without `DISPLAY` (SSH, a
 container), `view` and `take` refuse before starting anything. Override optional tools with
 `--wayvnc`, `--viewer`, `AGENT_DESKTOP_WAYVNC` or `AGENT_DESKTOP_VIEWER`.
+
+`windows` (MCP: `desktop_windows`) also has `exited_applications` when launched
+applications have ended: `pid`, `command` (the program's name, without arguments),
+`exit_code` (negative for a signal: -9 is killed; a wrapper script reports 137) and
+`seconds_ago`. A failure stays listed for the rest of the session, since it explains a
+missing window however late you look. A normal end (exit code 0) is listed for one minute:
+it can be a launcher that handed over to another process, or an application that closed
+at once. At most 10 are listed, newest first. Firefox restarts made by the session for a
+person's login are left out; `status` lists every application.
 
 ## MCP tools
 
@@ -1303,7 +1314,10 @@ about 8 ms per key (`AGENT_DESKTOP_KEY_INTERVAL_MS`). `key` accepts `repeat` (1â
 XKB keysym names (validated with the compositor's libxkbcommon) and ctrl/alt/shift/logo
 modifiers (`super`, `meta`, `win` and `cmd` mean `logo`), or chords such as `ctrl+t` or
 `ctrl+shift+Tab`. Modifiers are pressed and released as real keys, so release-triggered
-shortcuts fire. On a Hyprland host, keys are placed for its configured layout, because it
+shortcuts fire. If the pointer was never moved in a private session, the first
+key with Alt puts it in the middle of the desktop: without a pointer in their window, GTK 3
+applications open the File menu for any Alt and letter. In a window that the pointer has
+not been in, move it there first. On a Hyprland host, keys are placed for its configured layout, because it
 matches shortcuts through that layout rather than the sending keyboard's; a `warning` in
 the reply says when it could not be read. `key_down` and `key_up` steps in
 `desktop_actions` hold a key across steps, for example `Super_L` during `Tab` presses.

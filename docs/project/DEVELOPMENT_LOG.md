@@ -5,6 +5,78 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — The README followed by a first-time user, on 0.2.0 from PyPI
+
+Clean cloud images in QEMU/KVM on the build worker, not containers: Ubuntu 24.04.5,
+Fedora 44 and 45 (SELinux enforcing) and Arch. Each step was typed as the README has it.
+`uv tool install`, the Ubuntu script, Mozilla's Firefox, the quick start, `claude mcp
+add` (`claude mcp list`: connected) and `doctor --smoke` worked. So did the Nix runtime
+on Ubuntu, with the README's extra flags. Problems found:
+
+- Fedora and Arch had a table of tools but no package names. `xwayland` is not a package
+  on either, nor `dbus-daemon` on Arch. The README and INSTALL.md now have the commands.
+- Xwayland was called optional, but Fedora 44's labwc 0.9.6 does not start without it.
+- A file saved to `~` in a session was gone after `destroy`: that home is private. The
+  README did not say so.
+- No uninstall steps. A session left running outlives `uv tool uninstall`; reinstalling
+  and `destroy` stops it.
+- The user guide began with `uv sync`, which fails outside a checkout.
+- INSTALL.md said clipboard clearing needs wl-clipboard. The runtime does it itself.
+
+Not tried: `view`, `take`, visible mode (no desktop in these images), X11 applications,
+and an agent's own task in Claude Code (needs an account; MCP calls came from the Python
+SDK). On Arch, the `nix` package failed with "/nix/store: No such file or directory"
+just after its daemon was enabled; not investigated, and not our packaging.
+
+## 2026-12-23 — Alt and a letter opens the right menu in GTK 3
+
+Two agents in the application-testing trial saw Alt+E and Alt+S open Mousepad's File menu.
+Geany did the same. The right menu opened and was replaced by File within milliseconds
+(`WAYLAND_DEBUG`). How long the keys were held made no difference; the pointer did. After it
+had been over the window, all menus were right. It was wrong with a pointer that was never
+moved, or moved only over the empty background. Probable reason: GTK 3 takes a pointer it
+has not seen to be at the window's top left, on the File item (inferred from this, not read
+in its source).
+
+The first key with Alt now puts a pointer that was never moved in the middle of a private
+desktop. Not at creation, because a pointer there can cause hover effects that nobody asked
+for. Never on a host session. Remaining: a window that the pointer has not been in, after
+the agent moved it elsewhere; USAGE.md says to move it there first.
+
+Validation: `tests/test_alt_menus.py` with a real Mousepad, chords and a held Alt; both
+tests fail on the old code. Full suite and Checks matrix: see the pull request.
+## 2026-12-23 — A browser action says that Firefox ended
+
+One Checks run (Ubuntu, #288) failed with "No bridged Firefox" right after a successful
+`start`. An agent reading that would think it had forgotten `start`. The error now says
+that Firefox ended, with its exit code and how long ago, and to `start` again. The wording
+without an earlier Firefox is unchanged, and so is a Firefox that the session quit itself.
+Why Firefox ended in that run is still unknown: CI keeps no log of it.
+
+Validation: `tests/test_lifecycle.py` ends a real Firefox and reads the error; it fails on
+the old code. Full suite: see the pull request.
+
+## 2026-12-22 — The window list names applications that have ended
+
+After #281 a failed window wait names exited applications, but an agent that listed the
+windows still saw only an empty list. `windows` now has `exited_applications`: pid,
+program name (no arguments), exit code and seconds since the end. When it is included:
+
+- **Failures always.** A non-zero status or a signal explains a missing window however
+  late the agent looks.
+- **Normal ends for 60 s.** An exit code of 0 can be a launcher that handed over or an
+  application that closed at once; later it is only history.
+- At most 10, newest first. A Firefox that the session quit itself for a login is left
+  out, since it would look like a crash.
+- The key is absent when there is nothing to list. `status` and the failed wait are
+  unchanged. The end is dated when the worker notices it, normally within 0.5 s but later
+  if it is busy with a long request.
+
+Validation: `tests/test_windows_exited.py`, with a real terminal killed in a private
+session and read through the worker and the CLI, and the listing rules without a desktop.
+All five tests fail on the old code. Not tested with an agent. Full suite and Checks
+matrix: see the pull request.
+
 ## 2026-12-22 — A failed element wait names the argument to use
 
 In the head-to-head runs, an agent checked its edit in LibreOffice with an `expect` on
@@ -809,7 +881,6 @@ Still not covered without the scope:
 - A process started after they die whose parent exits, when it shares no group or session with a recorded process that still runs. For example, a recorded process forks, the child calls `setsid` and the recorded process exits.
 - The guardian killed long before the worker: the record stops at the guardian's death.
 - Nothing escapes the scope this way, except a process that moves itself to another unit.
-
 
 ## 2026-11-25 — Refresh the project plan; cookie files may stay for a long job
 

@@ -933,6 +933,12 @@ def lease_seconds_default():
     return min(max(seconds, 1.0), 3600.0)
 
 
+# `windows` lists an application that ended normally for this long, and at most
+# EXITED_LISTED ended applications.
+EXITED_RECENT_SECONDS = 60
+EXITED_LISTED = 10
+
+
 class Worker:
     held_since = None  # when keys were last held down
     bind_layout_cache = None
@@ -945,6 +951,8 @@ class Worker:
         self.bus = None
         self.compositor = None
         self.apps = {}
+        self.exits = {}  # application -> when its exit was noticed (monotonic)
+        self.quit_apps = set()  # pids this worker ended itself (a login's Firefox)
         self.viewer = None
         # A person may take control through an interactive VNC server; agent
         # operations are refused until control returns and a new screenshot is taken.
@@ -1736,6 +1744,30 @@ class Worker:
                     return True
         return False
 
+    def no_firefox(self):
+        """Why no Firefox can be driven: none was started, or the last one ended.
+        A host session uses the person's own Firefox, which is not in `apps`."""
+        unstarted = 'No bridged Firefox; use action "start" first'
+        if self.info["mode"] == "host":
+            return unstarted
+        self.note_exits()
+        ended = [
+            (self.exits[app], process.returncode)
+            for app, process in self.apps.items()
+            if app in self.exits
+            and process.pid not in self.quit_apps
+            and (log := self.root / f"app-{app}.log").exists()
+            and BIDI_LISTENING.search(log.read_text(errors="replace"))
+        ]
+        if not ended:
+            return unstarted
+        when, code = max(ended)
+        return (
+            f"No bridged Firefox: it ended with exit code {code}, "
+            f'{round(time.monotonic() - when)} s ago; use action "start" again '
+            "(its tabs are closed)"
+        )
+
     def browser_request(self, request):
         """Read and act on pages of a private Firefox through WebDriver BiDi."""
         from websockets.exceptions import ConnectionClosed
@@ -1806,7 +1838,7 @@ class Worker:
             if not self.attach_browser():
                 if host and action == "open" and request.get("new_tab"):
                     return self.open_in_person_firefox(request.get("url"))
-                raise ValueError('No bridged Firefox; use action "start" first')
+                raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
             if action == "tabs":
@@ -2122,7 +2154,7 @@ class Worker:
                     "person's own cookies are never exported"
                 )
             if not self.attach_browser():
-                raise ValueError('No bridged Firefox; use action "start" first')
+                raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
             value, cookie_count = netscape_cookies(bridge, request.get("site"))
@@ -2142,7 +2174,7 @@ class Worker:
                     "send needs a selector or a text (or source clipboard)"
                 )
             if not self.attach_browser():
-                raise ValueError('No bridged Firefox; use action "start" first')
+                raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
             context = bridge.target(request.get("tab"), request.get("context"))
@@ -2873,6 +2905,38 @@ class Worker:
             time.sleep(0.02)
         self.env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
 
+    def note_exits(self):
+        """Collect exited applications, so they do not stay as zombies that still
+        look alive to a pid check, and remember when each was found to have ended."""
+        for app, process in self.apps.items():
+            if process.poll() is not None:
+                self.exits.setdefault(app, time.monotonic())
+
+    def exited_applications(self):
+        """Ended applications that explain a missing window, newest first.
+
+        A failure (non-zero status or signal) stays listed: the agent may look
+        much later. A normal end is listed only while recent: it can be a
+        launcher that handed over or an application that closed at once, but
+        later it is only history. Those this worker quit itself are left out."""
+        self.note_exits()
+        now = time.monotonic()
+        ended = [
+            {
+                "pid": process.pid,
+                "command": os.path.basename(process.args[0]),
+                "exit_code": process.returncode,
+                "seconds_ago": round(now - self.exits[app]),
+            }
+            for app, process in self.apps.items()
+            if app in self.exits
+            and process.pid not in self.quit_apps
+            and (process.returncode or now - self.exits[app] <= EXITED_RECENT_SECONDS)
+        ]
+        ended.reverse()  # Equal ages: the application launched last comes first.
+        ended.sort(key=lambda entry: entry["seconds_ago"])
+        return ended[:EXITED_LISTED]
+
     def tracked(self):
         processes = [
             self.bus,
@@ -3046,6 +3110,18 @@ class Worker:
         else:
             result["changed"] = changed_box(previous[2], pixels, width, height)
         return result
+
+    def place_pointer(self):
+        """Put a pointer that was never moved in the middle of the desktop.
+
+        GTK 3 takes a pointer that has not been in its window to be at the
+        window's top left, which is where the File menu is. A menu opened with
+        Alt and a letter then changes to File at once.
+        """
+        if self.info["mode"] != "host" and not self.virtual_pointer.moved:
+            width, height = self.virtual_pointer.size
+            self.virtual_pointer.move(width // 2, height // 2)
+            self.virtual_pointer.sync()
 
     def settle_after(self, kind, host):
         """Settle when switching between `type` and `key` within a second.
@@ -3407,6 +3483,7 @@ class Worker:
     def stop_firefox(self, process, bridge=None):
         """Quit a Firefox and wait, so its profile is saved and unlocked.
         Returns whether it exited by itself (status 0) rather than being killed."""
+        self.quit_apps.add(process.pid)
         try:
             if bridge is not None:
                 bridge.command("browser.close", {}, timeout=10)
@@ -3873,7 +3950,11 @@ class Worker:
             }
         if operation == "windows":
             windows = self.toplevels.current()
-            return {"windows": self.with_workspaces(windows) if host else windows}
+            reply = {"windows": self.with_workspaces(windows) if host else windows}
+            exited = self.exited_applications()
+            if exited:
+                reply["exited_applications"] = exited
+            return reply
         if operation == "focus":
             window = request.get("window")
             if not isinstance(window, str):
@@ -4174,6 +4255,8 @@ class Worker:
             keysym = self.keysyms.resolve(key)
             layout, warning = self.bind_layout()
             self.mark_mutation()
+            if "alt" in modifiers:
+                self.place_pointer()
             keyboard.key(keysym, modifiers, repeat, layout)
             self.last_keys = ("key", time.monotonic())
         elif operation in ("key_down", "key_up"):
@@ -4192,6 +4275,8 @@ class Worker:
             if operation == "key_down":
                 self.settle_after("key", host)
                 self.mark_mutation()
+                if key in ("Alt_L", "Alt_R"):
+                    self.place_pointer()
                 keyboard.down(keysym, layout)
                 self.held_since = time.monotonic()
             else:
@@ -4434,10 +4519,7 @@ class Worker:
                     break
                 self.trim_logs()
                 reap_orphans(self.tracked())
-                # Collect exited applications, so they do not stay as zombies
-                # that still look alive to a pid check.
-                for process in self.apps.values():
-                    process.poll()
+                self.note_exits()
                 if self.compositor.poll() is not None:
                     raise RuntimeError("Private compositor crashed")
                 if (

@@ -174,6 +174,8 @@ INSTRUCTIONS = INSTRUCTIONS.replace(
     "`agent-desktop import-cookies", f"`{printed.prefix()} import-cookies"
 )
 mcp = FastMCP("Agent Desktop", instructions=INSTRUCTIONS)
+# FastMCP takes no version, and clients would be told the MCP SDK's instead.
+mcp._mcp_server.version = printed.version()
 
 # PNG bytes of screenshot steps sent in one reply (the newest first if not all
 # fit); the others are named by path only. The final screen is not counted.
@@ -442,7 +444,10 @@ def desktop_launch(session: str, argv: list[str], cwd: str | None = None) -> dic
 def desktop_windows(session: str) -> dict:
     """List desktop windows: id, title, app_id, states and parent. On a Hyprland
     host session each also has its workspace, when it can be told apart. To
-    activate one, run a desktop_actions step {"action": "focus", "window": ID}."""
+    activate one, run a desktop_actions step {"action": "focus", "window": ID}.
+    exited_applications, if present, lists launched applications that have ended:
+    failures (non-zero exit_code; -9 or 137: killed), and normal ends (0) of the
+    last minute."""
     return call(session, "windows")
 
 

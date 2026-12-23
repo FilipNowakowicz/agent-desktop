@@ -1,6 +1,7 @@
 """The errors a newcomer meets first say what to do next."""
 
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -69,6 +70,38 @@ class FirstRunMessageTests(unittest.TestCase):
         self.assertIn("Missing executable: labwc", message)
         self.assertIn("doctor", message)
         self.assertIn("runtime/INSTALL.md", message)
+
+    @unittest.skipUnless(
+        shutil.which("grim") and shutil.which("dbus-daemon"), "tools unavailable"
+    )
+    def test_labwc_that_needs_xwayland_says_so(self):
+        # What labwc 0.9.6 prints on Fedora 44 without Xwayland, before it exits.
+        labwc = self.bin / "labwc"
+        labwc.write_text(
+            "#!/bin/sh\n"
+            """echo '[ERROR] [xwayland/server.c:472] Cannot find Xwayland binary "/usr/bin/Xwayland"' >&2\n"""
+            "echo '[ERROR] [../src/xwayland.c:1216] cannot create xwayland server' >&2\n"
+            "exit 1\n"
+        )
+        labwc.chmod(stat.S_IRWXU)
+        runtime = self.root / "runtime"
+        runtime.mkdir(mode=0o700)
+        environment = {
+            "AGENT_DESKTOP_STATE_DIR": str(self.root / "state"),
+            "XDG_RUNTIME_DIR": str(runtime),
+        }
+        with mock.patch.dict(os.environ, environment):
+            with self.assertRaises(core.DesktopError) as raised:
+                core.create(tools={"labwc": str(labwc)})
+        self.assertIn("xorg-x11-server-Xwayland", str(raised.exception))
+
+    def test_other_startup_failures_do_not_blame_xwayland(self):
+        for log in (
+            "cannot create xwayland server",
+            'Cannot find Xwayland binary "/usr/bin/Xwayland"',
+            "Failed to create renderer",
+        ):
+            self.assertEqual(core.xwayland_hint(log), "")
 
     def test_wrong_session_says_how_to_find_one(self):
         state = {"AGENT_DESKTOP_STATE_DIR": str(self.root)}

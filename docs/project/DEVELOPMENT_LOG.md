@@ -5,6 +5,23 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A clock set back does not extend a host session
+
+A host session ended by the wall clock only. With the clock set back an hour, the agent
+kept the person's screen an hour longer than approved. It now also counts the time since
+boot, suspend included, and ends at whichever comes first. A clock set forward still ends
+it early, as before.
+
+A `take` marker left by a client that died counts for 10 s. With the clock set back, its
+age was negative and every long step stopped for a take that nobody asked for. The marker
+now holds the uptime; an empty one, from an earlier version, is ignored when it is dated
+in the future.
+
+Not changed: the 5 minutes to answer a host request still follow the wall clock.
+
+Validation: `tests/test_clock.py` with a fake clock; three of its tests fail on the old
+code. `tests/test_host.py` runs a session on a private stand-in screen, approved by a
+process whose clock is an hour ahead. No real clock was changed. Full suite: see the
 ## 2026-12-23 — Copied cookies expire on time between Firefox versions
 
 `cookies.sqlite` holds expiry in milliseconds from schema 17 on and in seconds before it.

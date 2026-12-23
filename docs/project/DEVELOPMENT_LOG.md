@@ -5,6 +5,18 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A long request does not cost its client the lease
+
+The lease was renewed when a request arrived, not when it ended. A request longer than the
+lease (60 s by default: a long download, typing or a browser batch) let it lapse while the
+holder was still at work. A second client whose request was queued behind it then took
+control, and the first was refused at its next step.
+
+The lease now counts from the end of the holder's request. Inactivity still ends it.
+
+Validation: a new test in `tests/test_lease.py` with a 1 s lease and about 2 s of typing;
+on the old code the second client's input is accepted. Full suite: see the pull request.
+
 ## 2026-12-23 — Usage review for 12-17 to 12-23
 
 [Report](../trials/2026-12-23-app-tests-and-account-pages.md): 183 calls in 8 transcripts

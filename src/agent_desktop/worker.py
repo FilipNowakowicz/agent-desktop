@@ -3278,6 +3278,12 @@ class Worker:
                     "expires": time.monotonic() + self.lease_seconds,
                 }
 
+    def renew_lease(self, controller):
+        """Count the holder's inactivity from the end of its request: one longer
+        than the lease must not hand control to a client queued behind it."""
+        if self.lease and controller == self.lease["holder"]:
+            self.lease["expires"] = time.monotonic() + self.lease["seconds"]
+
     def check_host_key(self, key):
         """Refuse a client the person did not approve for this host session.
 
@@ -4565,7 +4571,7 @@ class Worker:
                     connection, _ = server.accept()
                 except TimeoutError:
                     continue
-                trace = None
+                trace = request = None
                 with connection:
                     self.mutation_started = False
                     connection.settimeout(5)
@@ -4590,6 +4596,8 @@ class Worker:
                         reply = {"ok": True, "result": result}
                     except Exception as error:
                         reply = self.error_reply(error)
+                    if isinstance(request, dict):
+                        self.renew_lease(request.get("controller"))
                     self.trace_finish(trace, reply)
                     trace = None
                     encoded = (json.dumps(reply) + "\n").encode()

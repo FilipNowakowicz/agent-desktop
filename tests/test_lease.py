@@ -125,6 +125,23 @@ class LeaseTests(unittest.TestCase):
         with self.assertRaisesRegex(core.DesktopError, "Controller ids"):
             core.request(self.session, "move", "bad id!", x=1, y=1)
 
+    def test_a_request_longer_than_the_lease_keeps_it(self):
+        core.request(self.session, "lease", "client-a", seconds=1)
+        typing = threading.Thread(
+            target=core.request,
+            args=(self.session, "type", "client-a"),
+            kwargs={"text": "abcdefghij" * 25},  # about 2 s
+        )
+        typing.start()
+        time.sleep(0.3)
+        # Queued behind the typing, so it is looked at right after it ends.
+        with self.assertRaisesRegex(core.DesktopError, "Controller client-a holds"):
+            core.request(self.session, "move", "client-b", x=5, y=5)
+        typing.join()
+        # Inactivity still ends the lease.
+        time.sleep(1.3)
+        self.assertIsNone(self.lease())
+
     def test_atlas_set_needs_the_lease(self):
         atlas = self.root / "atlas"
         atlas.mkdir()

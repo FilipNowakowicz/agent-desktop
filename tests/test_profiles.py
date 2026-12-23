@@ -1007,6 +1007,42 @@ class ProfileTests(unittest.TestCase):
             {"session": result["session"], "status": "ready"},
         )
 
+    def test_a_session_that_is_still_starting_is_not_abandoned(self):
+        session = self.create("starting")
+        core.destroy(session)
+        path = core.profile_path("starting")
+        manifest = core.session_path(session) / "session.json"
+        info = json.loads(manifest.read_text())
+        info.pop("guardian_pid", None)
+        info.pop("worker_pid", None)
+        for age, status in ((0, "starting"), (60, "abandoned")):
+            with self.subTest(age=age):
+                info.update(status="starting", created_at=time.time() - age)
+                manifest.write_text(json.dumps(info))
+                self.assertEqual(core.profile_state(path)["status"], status)
+                with mock.patch.object(core, "recover") as recover:
+                    core.recover_abandoned(path)
+                self.assertEqual(recover.called, status == "abandoned")
+
+    def test_sessions_started_together_on_a_profile_leave_one_running(self):
+        results = []
+
+        def start():
+            try:
+                results.append(core.create(profile="together")["session"])
+            except core.DesktopError as error:
+                results.append(error)
+
+        threads = [threading.Thread(target=start) for _ in range(3)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(60)
+        running = [r for r in results if isinstance(r, str)]
+        self.created.extend(running)
+        self.assertEqual((len(results), len(running)), (3, 1), results)
+        self.assertEqual(core.request(running[0], "status")["status"], "ready")
+
     def test_changing_a_profile_first_stops_an_abandoned_session(self):
         source = self.root / "person"
         source.mkdir()

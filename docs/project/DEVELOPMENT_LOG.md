@@ -5,6 +5,15 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A session that is still starting is not taken for an abandoned one
+
+A session records its process ids once it is ready. Until then a second client opening
+the same profile saw no living supervisor, called the session abandoned and stopped it.
+A session in state `starting` for under 30 seconds now counts as starting, the rule host
+sessions already had. The profile lock then decides which of the two gets the profile.
+
+Validation: two new tests in `tests/test_profiles.py`; the first fails on the old code.
+
 ## 2026-12-23 — Jobs with an invalid key name are refused at submission
 
 #314 took a refused key name out of a job's record once its step had failed. A step the

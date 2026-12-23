@@ -17,6 +17,8 @@ version may change commands, tool arguments or replies.
 - **Fixed:** `download` reported a file that was cut off as complete when the server used
   HTTP/1.0. It now fails, or adds `completeness` to the receipt when the server gave no
   length.
+- **Fixed:** opening a profile while another session was still starting on it could stop
+  that session. The later one is now refused, as when the profile is in use.
 - **Fixed:** `wait` with `file="~/..."` never found the file in a session with a profile.
 
 ## 0.2.2 - 2026-12-23

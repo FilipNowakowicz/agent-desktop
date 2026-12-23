@@ -158,18 +158,23 @@ class TraceTests(unittest.TestCase):
             result = core.run_actions(self.session, [step])
             self.assertEqual(result["completed"], 0)
             replies.append(json.dumps(result))
-            job = operations.start(self.session, [step])
-            ended = wait_for(
-                lambda job=job: (
-                    r
-                    if (r := operations.status(self.session, job["operation_id"]))[
-                        "state"
-                    ]
-                    in operations.TERMINAL
-                    else None
+        # A job is refused as a whole, so a step it would never reach leaves nothing.
+        for step in (
+            {"action": "key", "key": "Hunter2secret"},
+            {"action": "key", "key": "Hunter2secret!"},
+            {"action": "key", "key": "Hunter2secret+a"},
+            {"action": "key", "key": "a", "modifiers": ["Hunter2secret"]},
+            {"action": "key_down", "key": "Hunter2secret"},
+            {"action": "key_up", "key": "Hunter2secret"},
+        ):
+            with self.subTest(step), self.assertRaises(core.DesktopError) as caught:
+                operations.start(
+                    self.session,
+                    [{"action": "focus", "window": "w99"}, step],
                 )
-            )
-            replies.append(json.dumps(ended))
+            self.assertIn("Step 1: ", str(caught.exception))
+            replies.append(str(caught.exception))
+        self.assertEqual(operations.list_operations(self.session), [])
         self.assertNotIn("Hunter2", "".join(replies))
         records = core.trace(self.session)["records"]
         self.assertIn("Invalid key name", json.dumps(records))

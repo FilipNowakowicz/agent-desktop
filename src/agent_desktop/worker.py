@@ -4446,25 +4446,7 @@ class Worker:
                     "layout and were sent as US keys; verify the result."
                 )
         elif operation == "key":
-            key = request.get("key")
-            modifiers = request.get("modifiers", [])
-            if isinstance(key, str) and "+" in key[1:] and isinstance(modifiers, list):
-                # Chord syntax: "ctrl+t", "ctrl+shift+Tab".
-                *named, key = key.split("+")
-                modifiers = [*modifiers, *named]
-            if not isinstance(key, str) or not re_key(key):
-                raise invalid_key(key)
-            if isinstance(modifiers, list):
-                modifiers = [
-                    CHORD_MODIFIERS.get(m.lower(), m.lower())
-                    if isinstance(m, str)
-                    else m
-                    for m in modifiers
-                ]
-            if not isinstance(modifiers, list) or any(
-                m not in ("ctrl", "alt", "shift", "logo") for m in modifiers
-            ):
-                raise ValueError(INVALID_MODIFIER)
+            key, modifiers = key_names(operation, request)
             repeat = request.get("repeat", 1)
             if (
                 not isinstance(repeat, int)
@@ -4482,12 +4464,7 @@ class Worker:
             keyboard.key(keysym, modifiers, repeat, layout)
             self.last_keys = ("key", time.monotonic())
         elif operation in ("key_down", "key_up"):
-            key = request.get("key")
-            if isinstance(key, str):
-                name = CHORD_MODIFIERS.get(key.lower(), key)
-                key = HELD_MODIFIERS.get(name, name)
-            if not isinstance(key, str) or not re_key(key):
-                raise invalid_key(key)
+            key, _ = key_names(operation, request)
             keyboard = self.keyboard()
             keysym = self.keysyms.resolve(key)
             layout, warning = self.bind_layout()
@@ -5254,6 +5231,36 @@ def command_name(pid):
 
 def re_key(key):
     return re.fullmatch(r"[A-Za-z0-9_]+", key)
+
+
+def key_names(operation, request):
+    """The key and modifiers a key, key_down or key_up request names. Whether the key
+    exists is for Keysyms to say."""
+    key = request.get("key")
+    if operation != "key":
+        if isinstance(key, str):
+            name = CHORD_MODIFIERS.get(key.lower(), key)
+            key = HELD_MODIFIERS.get(name, name)
+        if not isinstance(key, str) or not re_key(key):
+            raise invalid_key(key)
+        return key, []
+    modifiers = request.get("modifiers", [])
+    if isinstance(key, str) and "+" in key[1:] and isinstance(modifiers, list):
+        # Chord syntax: "ctrl+t", "ctrl+shift+Tab".
+        *named, key = key.split("+")
+        modifiers = [*modifiers, *named]
+    if not isinstance(key, str) or not re_key(key):
+        raise invalid_key(key)
+    if isinstance(modifiers, list):
+        modifiers = [
+            CHORD_MODIFIERS.get(m.lower(), m.lower()) if isinstance(m, str) else m
+            for m in modifiers
+        ]
+    if not isinstance(modifiers, list) or any(
+        m not in ("ctrl", "alt", "shift", "logo") for m in modifiers
+    ):
+        raise ValueError(INVALID_MODIFIER)
+    return key, modifiers
 
 
 def stop_process(process):

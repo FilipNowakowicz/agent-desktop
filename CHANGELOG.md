@@ -7,7 +7,8 @@ version may change commands, tool arguments or replies.
 
 - **Security:** a name that is no key, such as a password sent to `desktop_key` by mistake,
   was kept in the session's private trace, job records and errors until `prune`. It is no
-  longer recorded or repeated. Traces written before stay as they are: run `prune`.
+  longer recorded or repeated, and a job (`operation start`) that names such a key in any
+  step is refused before it runs. Traces written before stay as they are: run `prune`.
 - **Security:** `import-cookies` between Firefox versions that store expiry differently
   (seconds or milliseconds) could write it 1000 times too large, so a 24-hour login would
   not expire on time. Import the site again to correct a profile.

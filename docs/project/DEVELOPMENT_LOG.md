@@ -5,6 +5,17 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Jobs with an invalid key name are refused at submission
+
+#314 took a refused key name out of a job's record once its step had failed. A step the
+job never reached was not checked, so a password sent as a key name by mistake stayed in
+its record until `prune`, and every such name was on disk while the job ran. `operation
+start` now checks the key names of all steps with the worker's own rules before anything
+is saved, and refuses the whole job. That replaces the clean-up after a failed step.
+
+Validation: `test_an_invalid_key_name_is_kept_nowhere` fails on the old code. Full suite:
+see the pull request.
+
 ## 2026-12-23 — `wait` finds `~/` files in a session with a profile
 
 `desktop_wait` and `expect` with `file="~/..."` looked in the session's own directory.

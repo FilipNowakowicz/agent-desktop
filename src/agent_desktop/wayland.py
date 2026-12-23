@@ -368,7 +368,6 @@ def find_xkbcommon():
     return None
 
 
-# How every refusal of a key name starts; job records look for it.
 INVALID_KEY = "Invalid key name"
 INVALID_MODIFIER = "Modifiers must be ctrl, alt, shift or logo"
 

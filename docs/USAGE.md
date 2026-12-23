@@ -724,8 +724,10 @@ controller. Its `verification` is separate: `satisfied`, `violated`, `unknown`
 or `not_requested`. `state: completed` means the sequence executed, not that
 the task succeeded; checks describe their recorded scope and time only.
 
-Records retain typed action data in private session state, except a key name that was
-refused as invalid. Keep exports private:
+A job with an invalid key name in any step is refused at submission: nothing runs and
+nothing is recorded, since the name may be a password sent as a key by mistake.
+
+Records retain typed action data in private session state. Keep exports private:
 `uv run agent-desktop operation SESSION status --operation-id ID > evidence.json`.
 The latest 32 operation records are retained per session; older terminal records
 expire on submission. Requests are capped at 64 KiB, predicates at 16 KiB, each

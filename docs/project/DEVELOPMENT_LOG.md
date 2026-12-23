@@ -90,6 +90,26 @@ the agent moved it elsewhere; USAGE.md says to move it there first.
 
 Validation: `tests/test_alt_menus.py` with a real Mousepad, chords and a held Alt; both
 tests fail on the old code. Full suite and Checks matrix: see the pull request.
+## 2026-12-23 — A browser action waits for a Firefox that is still starting
+
+This is the cause of Checks run 51181815355, attempt 1 (Ubuntu): "No bridged Firefox" in
+`test_browser` right after `start`. The entry below on Firefox that ended had assumed a
+crash. Firefox had not ended. It was the job's first Firefox, from a cold disk; that test
+takes 6 to 34 s in ten Checks runs and about 4 s later in a job. `start` gave up after
+30 s with an uncertain reply, which the test does not look at, and the next action then
+said to use `start` first. Doing so would have launched a second Firefox.
+
+An action, or another `start`, now waits up to 30 s more for the Firefox that `start`
+launched and that is still running. The 30 s are unchanged, so no request takes longer
+than before and a person can still take control during the added wait.
+
+Validation on the build worker, in Ubuntu 24.04 with Mozilla's Firefox and labwc 0.7.1,
+its files dropped from the page cache before each run, beside disk and CPU load: the CI
+test failed 4 of 4 on the old code with CI's exact message (Firefox alive, its log empty)
+and passed 4 of 4 now. A new test puts 33 s before a real Firefox. A cold start of more
+than 60 s would still fail, now with a message that says it is still starting.
+Full suite: see the pull request.
+
 ## 2026-12-23 — A browser action says that Firefox ended
 
 One Checks run (Ubuntu, #288) failed with "No bridged Firefox" right after a successful

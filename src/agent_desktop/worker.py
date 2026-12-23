@@ -2508,7 +2508,20 @@ class Worker:
                 raise ValueError(f"The download did not start: {error}") from None
         last = {}
         while True:
-            time.sleep(0.25)
+            look = time.monotonic() + 0.25
+            while time.monotonic() < look:
+                if self.interrupted():
+                    return {
+                        "delivered": None,
+                        "uncertain": True,
+                        "interrupted": True,
+                        "context": context,
+                        "error": "A person is taking control; the download was "
+                        "asked for and may still finish in ~/Downloads. " + TAKEN_OVER,
+                        "recovery": "When control returns, look in ~/Downloads "
+                        "before starting it again.",
+                    }
+                time.sleep(0.05)
             now = entries()
             partial = {n: v for n, v in now.items() if n.endswith(".part")}
             new = {
@@ -2644,7 +2657,13 @@ class Worker:
                         "resultOwnership": ownership,
                     },
                     timeout=remaining,
+                    interrupt=self.interrupted,
                 )
+            except browser.Interrupted:
+                raise HumanControl(
+                    "A person is taking control; the PDF was not saved. Wait with "
+                    "desktop_control until control returns, then download it again."
+                ) from None
             except TimeoutError:
                 raise ValueError(
                     f"The PDF was not saved within {timeout:g} s; nothing was saved"

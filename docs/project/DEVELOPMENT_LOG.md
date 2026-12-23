@@ -5,6 +5,20 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A person takes control during a download
+
+`take` waited behind `download` until the transfer ended, up to 10 minutes, while the
+`take` command itself gives up after 35 s. The work of 2026-11-19 on long steps covered
+`open`, `send` and `type`, not `download`.
+
+The wait now ends within about 0.1 s of a take. The reply is `uncertain` and `interrupted`:
+Firefox continues the transfer, so the agent must look in `~/Downloads` first. For a login,
+Firefox is restarted and the transfer ends. Reading a PDF out of the viewer also stops, and
+then nothing is saved.
+
+Validation: a new test in `tests/test_takeover_long_steps.py` with real Firefox. Take was
+acknowledged after 6.32 s on the old code (the whole transfer) and 0.13 s now. The PDF case
+has a test without a desktop only. Full suite: see the pull request.
 ## 2026-12-23 — A full disk does not end a session at hand-back
 
 Found by a search for bugs that cost the person most. Taking and returning control write

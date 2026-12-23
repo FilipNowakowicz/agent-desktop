@@ -950,6 +950,7 @@ class Worker:
     held_since = None  # when keys were last held down
     bind_layout_cache = None
     nested_layout_cache = None
+    lease = None
 
     def __init__(self, root):
         self.root = root

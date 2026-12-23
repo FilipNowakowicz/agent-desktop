@@ -5,6 +5,29 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — `download` no longer calls a cut-off file complete
+
+Seen with real Firefox 153 ESR and 162 and a server that closes the connection after
+50,000 bytes:
+
+| Response | Firefox | `download` now |
+| --- | --- | --- |
+| HTTP/1.0, longer `Content-Length` | complete | refused as cut off |
+| HTTP/1.0 or 1.1, no length | complete | receipt says `completeness: unknown` |
+| HTTP/1.1, longer `Content-Length` or cut chunks | cancelled, no file | as before |
+| HTTP/1.0, connection reset | cancelled, no file | as before |
+
+In the first case Firefox reports both the announced length and the bytes received, so
+they are compared, and `to_file` is not written. In the second nothing distinguishes a
+cut-off from the normal end, so the receipt says that instead of guessing. The same holds
+for a PDF saved from the viewer.
+
+Not changed: when Firefox cancels a transfer, `download` still waits for its timeout and
+then says that no download started.
+
+Validation: new tests in `tests/test_download.py`, with and without a real Firefox, fail
+on the old code. Full suite: see the pull request.
+
 ## 2026-12-23 — A full disk does not end a session at hand-back
 
 Found by a search for bugs that cost the person most. Taking and returning control write

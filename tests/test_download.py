@@ -18,7 +18,14 @@ from unittest import mock
 
 from agent_desktop import core
 from agent_desktop.browser import Interrupted
-from agent_desktop.worker import HumanControl, Worker, owned_processes, pdf_name
+from agent_desktop.worker import (
+    CutOff,
+    HumanControl,
+    Worker,
+    completeness,
+    owned_processes,
+    pdf_name,
+)
 
 BODY = b"%PDF-1.4\n" + bytes(range(256)) * 400
 
@@ -85,6 +92,7 @@ def fake_worker(home, on_navigate, url="https://site.test/course"):
         return {}
 
     bridge = mock.Mock()
+    bridge.documents = {}
     bridge.target.return_value = "context"
     bridge.call.side_effect = call
     bridge.command.side_effect = command
@@ -114,6 +122,44 @@ def like_firefox(name, chunks=4, delay=0.3):
         os.replace(part, folder / name)
 
     return run
+
+
+def response(protocol="http/1.0", **headers):
+    """A BiDi network.ResponseData with these headers (_ for -)."""
+    return {
+        "protocol": protocol,
+        "headers": [
+            {
+                "name": name.replace("_", "-"),
+                "value": {"type": "string", "value": str(value)},
+            }
+            for name, value in headers.items()
+        ],
+    }
+
+
+class CompletenessTests(unittest.TestCase):
+    def test_a_declared_length_is_compared(self):
+        self.assertIsNone(completeness(response(Content_Length=100), 100))
+        with self.assertRaisesRegex(CutOff, "60 of 100 bytes"):
+            completeness(response(Content_Length=100), 60)
+
+    def test_a_compressed_length_is_not_the_files(self):
+        packed = response(Content_Length=100, Content_Encoding="gzip")
+        self.assertIsNone(completeness({**packed, "bodySize": 100}, 5000))
+        with self.assertRaises(CutOff):
+            completeness({**packed, "bodySize": 60}, 5000)
+        cached = {**packed, "bodySize": 0, "fromCache": True}
+        self.assertIsNone(completeness(cached, 5000))
+
+    def test_an_end_by_closing_is_unknown(self):
+        self.assertIn("gave no length", completeness(response(), 100))
+        self.assertIn("gave no length", completeness(response("http/1.1"), 100))
+        self.assertIn("did not report", completeness(None, 100))
+        # Chunks and HTTP/2 mark their end, and Firefox checks it.
+        chunked = response("http/1.1", Transfer_Encoding="chunked")
+        self.assertIsNone(completeness(chunked, 100))
+        self.assertIsNone(completeness(response("h2"), 100))
 
 
 class DownloadTests(unittest.TestCase):
@@ -207,6 +253,26 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(os.listdir(target.parent), ["notes.pdf"])
         self.assertEqual((self.home / "Downloads/notes.pdf").read_bytes(), BODY)
 
+    def test_a_cut_off_transfer_is_not_a_download(self):
+        target = self.home / "notes.pdf"
+        target.write_text("last week's notes")
+
+        def run(folder, page):
+            like_firefox("notes.pdf", chunks=1)(folder, page)
+            worker.browser[0].documents["context"] = answer
+
+        worker = fake_worker(self.home, run)
+        answer = response(Content_Length=len(BODY) + 1)
+        with self.assertRaisesRegex(ValueError, "cut off: .*Downloads/notes.pdf"):
+            self.download(worker, to_file=str(target), overwrite=True)
+        self.assertEqual(target.read_text(), "last week's notes")
+        (self.home / "Downloads/notes.pdf").unlink()
+        answer = response()
+        self.assertIn("gave no length", self.download(worker)["completeness"])
+        (self.home / "Downloads/notes.pdf").unlink()
+        answer = response(Content_Length=len(BODY))
+        self.assertNotIn("completeness", self.download(worker))
+
     def test_a_page_instead_of_a_download_is_reported(self):
         def login(folder, page):
             page.update(url="https://login.test/sso?state=SECRET", title="Sign in")
@@ -285,6 +351,8 @@ class Files(http.server.SimpleHTTPRequestHandler):
                 self.reply(PDF, "application/pdf")
         elif self.path.startswith("/big.pdf"):
             self.reply(BIG_PDF, "application/pdf")
+        elif self.path.startswith("/raw-"):
+            self.raw(*self.path[1:].split("-")[1:])
         elif self.path.startswith("/blob.html"):
             self.reply(BLOB_PAGE, "text/html")
         elif self.path.startswith("/form.html"):
@@ -298,6 +366,28 @@ class Files(http.server.SimpleHTTPRequestHandler):
             self.reply(PDF, "application/pdf")
         else:
             self.reply(b"<title>Forbidden</title><p>No</p>", "text/html", 403)
+
+    def raw(self, version, framing, kind="bin"):
+        """/raw-1.0-short: BODY over that HTTP version, its length told so."""
+        pdf = kind == "pdf"
+        body = PDF if pdf else BODY
+        length = {
+            "full": f"Content-Length: {len(body)}\r\n",
+            "short": f"Content-Length: {len(body) + 1000}\r\n",
+            "chunked": "Transfer-Encoding: chunked\r\n",
+            "close": "",
+        }[framing]
+        if framing == "chunked":
+            body = b"%x\r\n%s\r\n0\r\n\r\n" % (len(body), body)
+        where = "inline" if pdf else f'attachment; filename="{version}-{framing}.bin"'
+        self.wfile.write(
+            f"HTTP/{version} 200 OK\r\n"
+            f"Content-Type: application/{'pdf' if pdf else 'octet-stream'}\r\n"
+            f"Content-Disposition: {where}\r\n{length}"
+            "Connection: close\r\n\r\n".encode()
+            + body
+        )
+        self.close_connection = True
 
     def reply(self, body, content_type, status=200):
         self.send_response(status)
@@ -371,10 +461,35 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         self.assertTrue(receipt["downloaded"], receipt)
         self.assertEqual(receipt["bytes"], len(BODY))
         self.assertEqual(receipt["sha256"], hashlib.sha256(BODY).hexdigest())
+        self.assertNotIn("completeness", receipt)
         # The tab stays on its page.
         self.assertEqual(self.browser("text", selector="p")["text"], "Hello")
         with self.assertRaisesRegex(core.DesktopError, "opened a page instead"):
             self.browser("download", url=f"{self.base}/page.html?x=1", timeout=20)
+
+    def test_a_cut_off_transfer_is_told_apart_where_it_can_be(self):
+        self.browser("start", url=f"{self.base}/page.html")
+        self.assertTrue(self.browser("wait", text="Hello", timeout=30)["satisfied"])
+        with self.assertRaisesRegex(core.DesktopError, "cut off: "):
+            self.browser("download", url=f"{self.base}/raw-1.0-short")
+        for path, known in (
+            ("1.0-close", False),
+            ("1.1-close", False),
+            ("1.0-full", True),
+            ("1.1-full", True),
+            ("1.1-chunked", True),
+        ):
+            with self.subTest(path):
+                receipt = self.browser("download", url=f"{self.base}/raw-{path}")
+                self.assertEqual(receipt["bytes"], len(BODY))
+                self.assertEqual("completeness" not in receipt, known, receipt)
+        for path, known in (("1.0-close-pdf", False), ("1.0-full-pdf", True)):
+            with self.subTest(path):
+                receipt = self.browser("download", url=f"{self.base}/raw-{path}")
+                self.assertTrue(receipt["from_viewer"])
+                self.assertEqual("completeness" not in receipt, known, receipt)
+        with self.assertRaisesRegex(core.DesktopError, "cut off: .*nothing was saved"):
+            self.browser("download", url=f"{self.base}/raw-1.0-short-pdf")
 
     def test_a_pdf_the_viewer_shows_is_saved_as_the_original_bytes(self):
         digest = hashlib.sha256(PDF).hexdigest()

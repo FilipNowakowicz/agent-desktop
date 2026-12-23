@@ -19,6 +19,21 @@ then nothing is saved.
 Validation: a new test in `tests/test_takeover_long_steps.py` with real Firefox. Take was
 acknowledged after 6.32 s on the old code (the whole transfer) and 0.13 s now. The PDF case
 has a test without a desktop only. Full suite: see the pull request.
+## 2026-12-23 — A full disk does not end a session at hand-back
+
+Found by a search for bugs that cost the person most. Taking and returning control write
+`session.json`. With the disk full, closing the viewer ended the whole session as `failed`,
+with everything open in it. A `take` failed but left control with the person and no viewer
+open, so the agent was refused until a `release`.
+
+The worker's own state decides who has control. A record that cannot be written is now
+noted in the log and written again once there is room; until then `list` and `events` show
+the old state. A log line that cannot be written is dropped.
+
+Validation: three tests in `tests/test_release_profiles.py` fail on the old code. Also a
+real session on a full 3 MB tmpfs: it failed before; now control returns and it stays
+ready. Other writes on a full disk (screenshots, a launch) still fail with an error. Full
+suite: see the pull request.
 
 ## 2026-12-23 — Usage review for 12-17 to 12-23
 

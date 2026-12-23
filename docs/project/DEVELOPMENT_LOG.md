@@ -5,6 +5,18 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — A click after typing no longer misses on pages that scroll smoothly
+
+`test_clicks_on_a_page_that_scrolls_smoothly` failed once on Ubuntu: the second of two
+clicks never reached the page. With `scroll-behavior: smooth`, typing starts a scroll back
+to the caret. It overrode our instant scroll to the button, so the press went to a point
+outside the viewport, and the page got no event at all. The reply still said delivered.
+A click now scrolls each frame until the element has stayed in place for three frames.
+
+Measured with fill and click repeated in one Firefox: 34 of 500 clicks lost before, 0 of
+450 after. The test now repeats this 40 times. A press the page never sees is still not
+reported as such: a page's own listener can hide a real one from the check.
+
 ## 2026-12-23 — A session that is still starting is not taken for an abandoned one
 
 A session records its process ids once it is ready. Until then a second client opening

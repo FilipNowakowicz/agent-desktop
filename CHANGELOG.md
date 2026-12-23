@@ -17,6 +17,9 @@ version may change commands, tool arguments or replies.
 - **Fixed:** `download` reported a file that was cut off as complete when the server used
   HTTP/1.0. It now fails, or adds `completeness` to the receipt when the server gave no
   length.
+- **Fixed:** on pages that scroll smoothly, a `desktop_browser` click right after typing
+  could miss, with the reply saying it was delivered. It now waits until the element stays
+  in place.
 - **Fixed:** opening a profile while another session was still starting on it could stop
   that session. The later one is now refused, as when the profile is in use.
 - **Fixed:** `wait` with `file="~/..."` never found the file in a session with a profile.

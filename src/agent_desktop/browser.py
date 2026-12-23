@@ -310,6 +310,28 @@ CLICK_POINT = """(e) => {
 }"""
 
 
+# Bring e to the centre and wait until it stays there. After typing, a page with
+# scroll-behavior: smooth scrolls back to the caret; that overrides one scroll from
+# here, and the click then goes to a point the page no longer shows. An element that
+# never rests (an animation) is clicked after the last frame. A hidden tab draws no
+# frames and animates no scroll.
+SCROLL_AND_HOLD = """async (e) => {
+  let last = null, held = 0;
+  for (let i = 0; i < 40 && held < 3; i++) {
+    e.scrollIntoView({block: "center", inline: "center", behavior: "instant"});
+    const r = e.getBoundingClientRect();
+    const at = `${r.left},${r.top}`;
+    held = at === last ? held + 1 : 0;
+    last = at;
+    if (document.hidden) return;
+    await new Promise((done) => {
+      requestAnimationFrame(done);
+      setTimeout(done, 50);
+    });
+  }
+}"""
+
+
 # Watch the next click on e. A modal can open between UNCOVERED and the click. The
 # first press decides: if it lands on something else (the same rules as UNCOVERED),
 # the whole click is kept from the page. finish() ends the watch and says whether
@@ -925,12 +947,7 @@ class Browser:
             context = parent
 
     def click(self, context, element):
-        self.call(
-            "(e) => e.scrollIntoView("
-            "{block: 'center', inline: 'center', behavior: 'instant'})",
-            [element],
-            context,
-        )
+        self.call(SCROLL_AND_HOLD, [element], context)
         self.call(WATCH_CLICK, [element], context)
         self.command(
             "input.performActions",

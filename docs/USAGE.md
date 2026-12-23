@@ -724,7 +724,8 @@ controller. Its `verification` is separate: `satisfied`, `violated`, `unknown`
 or `not_requested`. `state: completed` means the sequence executed, not that
 the task succeeded; checks describe their recorded scope and time only.
 
-Records retain typed action data in private session state. Keep exports private:
+Records retain typed action data in private session state, except a key name that was
+refused as invalid. Keep exports private:
 `uv run agent-desktop operation SESSION status --operation-id ID > evidence.json`.
 The latest 32 operation records are retained per session; older terminal records
 expire on submission. Requests are capped at 64 KiB, predicates at 16 KiB, each
@@ -1484,7 +1485,8 @@ Each session records its recent actions in `trace.jsonl`: input, launch, focus,
 UI actions, screenshots, leases and takeover changes. Each record holds the
 controller, the arguments, the focused window before and after, the duration, and
 the outcome or error. Typed text and `set_text` values are recorded only as their
-length, single-character keys (with or without Shift) as `<character>`, and launches
+length, single-character keys (with or without Shift) as `<character>`, names that are
+no key or modifier as `<invalid>` (a password sent as a key by mistake), and launches
 as the program name and argument count. A failed `desktop_browser` call keeps only the
 kind of error, such as `ValueError: ambiguous`, since the message can quote the page. Input a person sends during takeover is never recorded. The
 file is kept under 1 MB and survives `destroy` until `prune`.

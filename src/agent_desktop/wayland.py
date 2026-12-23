@@ -368,6 +368,23 @@ def find_xkbcommon():
     return None
 
 
+# How every refusal of a key name starts; job records look for it.
+INVALID_KEY = "Invalid key name"
+INVALID_MODIFIER = "Modifiers must be ctrl, alt, shift or logo"
+
+
+def invalid_key(name):
+    """The refusal of a key name. It never repeats the name, which may be a
+    password sent as a key by mistake: errors are kept in traces and job records."""
+    text = isinstance(name, str) and name
+    size = f" ({len(name)} characters, not repeated here)" if text else ""
+    return ValueError(
+        f"{INVALID_KEY}{size}: use one XKB keysym, spelled exactly, such as Return, "
+        "Tab, Escape, BackSpace, Page_Down or t, with modifiers (ctrl, alt, shift, "
+        'logo) or chord syntax such as "ctrl+t". To enter text, use type instead'
+    )
+
+
 class Keysyms:
     """Resolve keysym names with the libxkbcommon already loaded by the compositor."""
 
@@ -391,11 +408,11 @@ class Keysyms:
     def resolve(self, name):
         keysym = self.library.xkb_keysym_from_name(name.encode(), 0)
         if not keysym:
-            raise ValueError(
-                f"Unknown key name: {name}; use an XKB keysym such as Return, "
-                'Tab, Escape or t, and chord syntax such as "ctrl+t" for shortcuts'
-            )
+            raise invalid_key(name)
         return keysym
+
+    def known(self, name):
+        return bool(self.library.xkb_keysym_from_name(name.encode(), 0))
 
 
 ISO_LEVEL3_SHIFT = 0xFE03

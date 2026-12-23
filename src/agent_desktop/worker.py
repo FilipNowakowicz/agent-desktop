@@ -37,6 +37,7 @@ from .effects import EffectLedger, ui_lines
 from .secret_text import hide_fields
 from .wayland import (
     BUTTONS,
+    INVALID_MODIFIER,
     BindLayout,
     InputActivity,
     Keysyms,
@@ -45,6 +46,7 @@ from .wayland import (
     VirtualPointer,
     WaylandError,
     clear_selection,
+    invalid_key,
     peer_pid,
     read_selection,
     set_output_size,
@@ -796,12 +798,20 @@ def lua_string(text):
     return f'"{escaped}"'
 
 
-def trace_arguments(request):
+def is_modifier(name):
+    return (
+        isinstance(name, str)
+        and CHORD_MODIFIERS.get(name.lower(), name.lower()) in HELD_MODIFIERS
+    )
+
+
+def trace_arguments(request, known_key=None):
     """What the trace keeps of a request: never typed text or command arguments.
 
     Text and set_text values become their length; single-character key names
-    (which could spell a secret) become "<character>"; launch keeps only the
-    program name and argument count.
+    (which could spell a secret) become "<character>", and names that are no key
+    (`known_key` says) or no modifier become "<invalid>", since a password can be
+    sent as a key by mistake; launch keeps only the program name and argument count.
     """
     kept = {key: request[key] for key in TRACE_FIELDS if key in request}
     if isinstance(request.get("text"), str):
@@ -809,11 +819,22 @@ def trace_arguments(request):
     key = request.get("key")
     if isinstance(key, str):
         *named, last = key.split("+") if "+" in key[1:] else (key,)
-        names = [*named, *(kept.get("modifiers") or [])]
+        given = kept.get("modifiers") or []
+        names = [*named, *(given if isinstance(given, list) else [])]
         # A shortcut (with ctrl, alt or logo) spells nothing; a plain or
         # shifted key might.
-        shortcut = any(str(name).lower() != "shift" for name in names)
-        kept["key"] = key if len(last) > 1 or shortcut else "<character>"
+        shortcut = any(is_modifier(n) and n.lower() != "shift" for n in names)
+        valid = all(map(is_modifier, named)) and (
+            is_modifier(last)
+            or (re_key(last) and (known_key is None or known_key(last)))
+        )
+        if not valid:
+            kept["key"] = "<invalid>"
+        else:
+            kept["key"] = key if len(last) > 1 or shortcut else "<character>"
+    given = kept.get("modifiers")
+    if given and not (isinstance(given, list) and all(map(is_modifier, given))):
+        kept["modifiers"] = "<invalid>"
     argv = request.get("argv")
     if isinstance(argv, list) and argv:
         kept["program"] = Path(str(argv[0])).name
@@ -4432,11 +4453,7 @@ class Worker:
                 *named, key = key.split("+")
                 modifiers = [*modifiers, *named]
             if not isinstance(key, str) or not re_key(key):
-                raise ValueError(
-                    f"Invalid key name {key!r}: use an XKB keysym such as Return, "
-                    "Tab, Escape or t, with modifiers (ctrl, alt, shift, logo) or "
-                    'chord syntax such as "ctrl+t"'
-                )
+                raise invalid_key(key)
             if isinstance(modifiers, list):
                 modifiers = [
                     CHORD_MODIFIERS.get(m.lower(), m.lower())
@@ -4447,7 +4464,7 @@ class Worker:
             if not isinstance(modifiers, list) or any(
                 m not in ("ctrl", "alt", "shift", "logo") for m in modifiers
             ):
-                raise ValueError("Modifiers must be ctrl, alt, shift or logo")
+                raise ValueError(INVALID_MODIFIER)
             repeat = request.get("repeat", 1)
             if (
                 not isinstance(repeat, int)
@@ -4470,10 +4487,7 @@ class Worker:
                 name = CHORD_MODIFIERS.get(key.lower(), key)
                 key = HELD_MODIFIERS.get(name, name)
             if not isinstance(key, str) or not re_key(key):
-                raise ValueError(
-                    f"Invalid key name {key!r}: use an XKB keysym such as Tab or "
-                    "Super_L, or a modifier name (ctrl, alt, shift, logo)"
-                )
+                raise invalid_key(key)
             keyboard = self.keyboard()
             keysym = self.keysyms.resolve(key)
             layout, warning = self.bind_layout()
@@ -4818,7 +4832,9 @@ class Worker:
             "operation": operation,
             "controller": request.get("controller"),
             "owner": self.control["owner"],
-            "arguments": trace_arguments(request),
+            "arguments": trace_arguments(
+                request, self.keysyms.known if self.keysyms else None
+            ),
             "focus_before": self.focused_window(),
         }
 

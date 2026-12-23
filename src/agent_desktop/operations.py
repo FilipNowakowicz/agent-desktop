@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 
 from . import checks, core
+from .wayland import INVALID_KEY, INVALID_MODIFIER
 from .worker import boot_id, start_time
 
 MAX_RECORDS = 32
@@ -641,6 +642,17 @@ def evaluate_checks(session, record, controller, path):
         )
 
 
+def drop_invalid_key(request, reason):
+    """Take a refused key name out of a job's record, once its step has failed: it
+    may be a password sent as a key by mistake."""
+    if request.get("action") not in ("key", "key_down", "key_up"):
+        return
+    if INVALID_KEY in reason or INVALID_MODIFIER in reason:
+        for name in ("key", "modifiers"):
+            if name in request:
+                request[name] = "<invalid>"
+
+
 def run_job(session, operation_id):
     path = record_path(session, operation_id)
     deadline = time.monotonic() + 2
@@ -672,6 +684,8 @@ def run_job(session, operation_id):
             # resolution failures still have a pending state and remain known.
             phase = "uncertain"
         step["dispatch_state"] = phase
+        if phase in ("failed", "uncertain") and result is not None:
+            drop_invalid_key(step["request"], str(result.get("reason")))
         if result is not None:
             if phase == "observed":
                 step["observation"] = result.get("observation")

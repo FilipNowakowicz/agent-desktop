@@ -5,6 +5,16 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-23 — Usage review for 12-17 to 12-23
+
+[Report](../trials/2026-12-23-app-tests-and-account-pages.md): 183 calls in 8 transcripts
+and 94 in the six application-testing runs. Two problems have a small fix, each in its own
+pull request: clicks refused as off-screen on pages that scroll smoothly, and a session
+list that grew to 26,000 characters. Two need the maintainer: Mesa for GPU sessions on
+NixOS (3 of 3 creates failed again), and the BiDi port on their own Firefox. The lost BiDi
+connections and placeholder session ids of the last report did not recur. Documentation
+only; no tests were run.
+
 ## 2026-12-23 — The session list stops growing with use
 
 From the usage review of 12-17 to 12-23: one `desktop_status` without a session returned
@@ -19,6 +29,7 @@ are not deleted: that stays with `prune`.
 
 Validation: `tests/test_lifecycle.py` with 25 ended records and an abandoned one; it fails
 on the old code. Full suite: see the pull request.
+
 ## 2026-12-23 — Clicks on pages that scroll smoothly
 
 From the usage review of 12-17 to 12-23. An agent reading a public page was refused four
@@ -34,6 +45,7 @@ itself: the cause was reproduced on a small page with the same message.
 
 Validation: a new test clicks and fills on a 12,000-pixel page with smooth scrolling. It
 fails on the old code with the agent's message. Full suite: see the pull request.
+
 ## 2026-12-23 — A click no longer lands on a dialog that just opened
 
 `test_dataset_workflow` failed once with a page element not found, beside a second suite.
@@ -143,6 +155,7 @@ the agent moved it elsewhere; USAGE.md says to move it there first.
 
 Validation: `tests/test_alt_menus.py` with a real Mousepad, chords and a held Alt; both
 tests fail on the old code. Full suite and Checks matrix: see the pull request.
+
 ## 2026-12-23 — A browser action waits for a Firefox that is still starting
 
 This is the cause of Checks run 51181815355, attempt 1 (Ubuntu): "No bridged Firefox" in
@@ -333,6 +346,7 @@ desktop suite on the build worker, five modules at a time, with Firefox, Chromiu
 LibreOffice: 69 of 69 modules OK. Repeated after merging #274-#279, seven modules at a
 time: 68 of 69. `test_takeover_long_steps` missed its 1.0 s bound by 0.17 s and then passed
 three times alone. Not tested with an agent.
+
 ## 2026-12-22 — v0.1.1 evaluation: 42 of 83 planned runs, 41 passed
 
 [EVALUATION.md](../EVALUATION.md) reports the runs of the protocol from #272. The driver

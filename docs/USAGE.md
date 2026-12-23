@@ -416,8 +416,9 @@ The download is recognised as the one new file in `~/Downloads` with no `.part`
 file beside it and a stable size, so start downloads one at a time. If the URL loads a
 page instead (a login redirect, or another type Firefox shows itself), `download` says
 so and nothing is saved. If the timeout passes mid-transfer, it says so: the transfer
-continues in the background, and the download should not be started again. Private
-sessions only.
+continues in the background, and the download should not be started again. If a person
+takes control meanwhile, the reply is `uncertain` and `interrupted`: the file may still
+arrive, so look in `~/Downloads` first. Private sessions only.
 
 A PDF that Firefox shows in its built-in viewer (served without
 `Content-Disposition: attachment`) is saved too: `download` copies the viewer's copy

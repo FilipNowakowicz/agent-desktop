@@ -206,6 +206,14 @@ LINEAGE_FILE = "processes.json"
 LINEAGE_INTERVAL = 0.5
 
 
+def log_line(message):
+    """A line in the session log. On a full disk it is lost, never raised."""
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except OSError:
+        pass
+
+
 class SubtreeWatch:
     """The live descendants of `root`, a subreaper, kept up to date cheaply.
 
@@ -264,7 +272,7 @@ def record_lineage(root, guardian, stop):
                 temporary.replace(path)
                 last = members
             except OSError as error:  # a full disk: try again next time
-                print(f"Process record not written: {error}", file=sys.stderr)
+                log_line(f"Process record not written: {error}")
         if stop.wait(LINEAGE_INTERVAL):
             return
 
@@ -985,6 +993,7 @@ class Worker:
     held_since = None  # when keys were last held down
     bind_layout_cache = None
     nested_layout_cache = None
+    control_unsaved = False  # session.json lacks the latest control state
 
     def __init__(self, root):
         self.root = root
@@ -2544,7 +2553,20 @@ class Worker:
                 raise ValueError(f"The download did not start: {error}") from None
         last = {}
         while True:
-            time.sleep(0.25)
+            look = time.monotonic() + 0.25
+            while time.monotonic() < look:
+                if self.interrupted():
+                    return {
+                        "delivered": None,
+                        "uncertain": True,
+                        "interrupted": True,
+                        "context": context,
+                        "error": "A person is taking control; the download was "
+                        "asked for and may still finish in ~/Downloads. " + TAKEN_OVER,
+                        "recovery": "When control returns, look in ~/Downloads "
+                        "before starting it again.",
+                    }
+                time.sleep(0.05)
             now = entries()
             partial = {n: v for n, v in now.items() if n.endswith(".part")}
             new = {
@@ -2685,7 +2707,13 @@ class Worker:
                         "resultOwnership": ownership,
                     },
                     timeout=remaining,
+                    interrupt=self.interrupted,
                 )
+            except browser.Interrupted:
+                raise HumanControl(
+                    "A person is taking control; the PDF was not saved. Wait with "
+                    "desktop_control until control returns, then download it again."
+                ) from None
             except TimeoutError:
                 raise ValueError(
                     f"The PDF was not saved within {timeout:g} s; nothing was saved"
@@ -3383,13 +3411,23 @@ class Worker:
         raise ValueError("Lease action must be acquire or release")
 
     def save_control(self):
+        """Record who has control. The worker's own state decides, so a record that
+        cannot be written (a full disk) must not end the session or leave a take
+        or a release half done; serve() tries again until it is written."""
         self.info["control"] = {
             "owner": self.control["owner"],
             "request": self.control["request"],
             # How control last came back (for `events`); no content.
             "last": self.control["last"],
         }
-        write_manifest(self.root, self.info)
+        try:
+            write_manifest(self.root, self.info)
+        except OSError as error:
+            if not self.control_unsaved:
+                log_line(f"Control state not saved, trying again: {error}")
+            self.control_unsaved = True
+        else:
+            self.control_unsaved = False
 
     def start_vnc(
         self, wayvnc, endpoint, control_socket, interactive=False, keyboard=None
@@ -3700,7 +3738,7 @@ class Worker:
             self.control.update(owner="human", since=time.time())
             self.control["epoch"] += 1
             self.save_control()
-            print("Control taken by a person", file=sys.stderr, flush=True)
+            log_line("Control taken by a person")
         return {**self.control_state(), "socket": str(endpoint)}
 
     def release(self, how, force=False):
@@ -3711,7 +3749,7 @@ class Worker:
                 clear_selection(self.info["wayland_display"])
                 cleared = True
             except (OSError, RuntimeError) as error:
-                print(f"Clipboard not cleared: {error}", file=sys.stderr, flush=True)
+                log_line(f"Clipboard not cleared: {error}")
                 if not force:
                     self.control["release_error"] = f"clipboard not cleared: {error}"
                     self.save_control()
@@ -3747,7 +3785,7 @@ class Worker:
             if login and login.get("swapped"):
                 self.control["last"]["browser"] = self.restore_bridge(login)
                 self.save_control()
-            print(f"Control returned to the agent: {how}", file=sys.stderr, flush=True)
+            log_line(f"Control returned to the agent: {how}")
         return self.control_state()
 
     def pointer(self):
@@ -4594,6 +4632,8 @@ class Worker:
                 self.trim_logs()
                 reap_orphans(self.tracked())
                 self.note_exits()
+                if self.control_unsaved:
+                    self.save_control()
                 if self.compositor.poll() is not None:
                     raise RuntimeError("Private compositor crashed")
                 if (

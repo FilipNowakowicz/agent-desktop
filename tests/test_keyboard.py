@@ -2,9 +2,11 @@
 
 import struct
 import unittest
+from unittest import mock
 
 from agent_desktop import wayland
 from agent_desktop.wayland import BindLayout, VirtualKeyboard
+from agent_desktop.worker import Worker
 
 LOGO = wayland.MODIFIER_CODES["logo"]
 
@@ -112,6 +114,35 @@ class ChordTests(unittest.TestCase):
             + [(shift, 1), (2, 1)],
         )
 
+    def test_typed_shifted_characters_press_a_real_shift(self):
+        # A virtual machine's viewer forwards key codes and never sees a mask.
+        device = keyboard()
+        device.type("a:>b")
+        shift = wayland.MODIFIER_CODES["shift"]
+        self.assertEqual(
+            events(device),
+            [("key", 30, 1), ("key", 30, 0)]
+            + [("key", shift, 1), ("mods", 1)]
+            + [("key", 39, 1), ("key", 39, 0), ("key", 52, 1), ("key", 52, 0)]
+            + [("key", shift, 0), ("mods", 0)]
+            + [("key", 48, 1), ("key", 48, 0)],
+        )
+
+    def test_typing_keeps_a_held_shift(self):
+        device = keyboard()
+        device.down(0xFFE1)
+        device.connection.calls.clear()
+        device.type("A")
+        self.assertEqual(events(device), [("key", 30, 1), ("key", 30, 0)])
+        self.assertEqual(device.mask, wayland.SHIFT)
+
+    def test_a_key_held_under_another_layout_can_be_released(self):
+        device = keyboard()
+        dvorak = FakeLayout({ord("c"): (23, False, [ord("c")], None)})
+        device.down(ord("c"))
+        device.up(ord("c"), dvorak)
+        self.assertEqual(device.held, {})
+
     def test_a_shifted_placed_key_presses_a_real_shift(self):
         device = keyboard()
         layout = FakeLayout({ord("L"): (25, True, [ord("l"), ord("L")], None)})
@@ -169,6 +200,30 @@ class ChordTests(unittest.TestCase):
             device.down(ord("@"), layout)
         self.assertEqual(events(device), [])
         self.assertEqual(device.held, {})
+
+
+class ViewerTests(unittest.TestCase):
+    """Shortcuts for a virtual machine in a viewer, on a Dvorak Hyprland host."""
+
+    def worker(self, app_id, held=0):
+        worker = Worker.__new__(Worker)
+        worker.info = {"mode": "host"}
+        worker.env = {"HYPRLAND_INSTANCE_SIGNATURE": "test"}
+        worker.bind_layout_cache = (float("inf"), "dvorak", None)
+        worker.focused_window = lambda: {"id": "w1", "app_id": app_id}
+        worker.virtual_keyboard = mock.Mock(mask=held)
+        return worker
+
+    def test_the_machine_gets_us_positions(self):
+        for app_id in ("virt-viewer", "remote-viewer", "org.gnome.Boxes"):
+            self.assertEqual(self.worker(app_id).bind_layout(["ctrl"]), (None, None))
+
+    def test_super_chords_and_other_windows_keep_the_host_layout(self):
+        host = ("dvorak", None)
+        self.assertEqual(self.worker("firefox").bind_layout(["ctrl"]), host)
+        self.assertEqual(self.worker("virt-viewer").bind_layout(["logo"]), host)
+        held = self.worker("virt-viewer", held=wayland.MODIFIERS["logo"])
+        self.assertEqual(held.bind_layout(), host)
 
 
 class FakeLayout:

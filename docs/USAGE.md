@@ -922,7 +922,15 @@ A virtual machine's viewer (`virt-viewer`, for example) is one window to the des
 does, and an `observation` token does not cover it.
 
 - The first click may only give the viewer focus. Click once, check, then type.
+- Viewers pass on key codes, which the machine reads through its own keyboard layout.
+  `type` and `key` use US positions there, so set the machine to a US layout; characters a
+  US keyboard lacks arrive as others or not at all, and `type` warns about them. On a
+  Hyprland host with another layout, only chords with `logo` keep the host's positions.
 - Window shortcuts such as `alt+F4` can reach the viewer instead of the machine.
+- The viewer can lag behind the machine: text just typed may miss its last characters in the
+  picture. Look again before correcting it.
+- Enlarging a region does not sharpen small text the viewer has scaled down. For exact text,
+  use the hypervisor's screenshot or zoom in inside the machine.
 - Where the hypervisor has its own keys and screenshots, prefer them: with libvirt,
   `virsh send-key` and `virsh screenshot`. They need no focus and also work in a boot menu.
 

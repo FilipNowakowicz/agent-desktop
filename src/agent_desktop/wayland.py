@@ -665,17 +665,23 @@ class VirtualKeyboard:
         self.pinned.add(code)
         return code, False
 
-    def send(self, keys, mask=0, repeat=1):
+    def send(self, keys, repeat=1):
         if self.dirty:
             self.upload()
+        # A real Shift around shifted keys, held through a run of them: a viewer
+        # that forwards key codes to a virtual machine never sees a mask alone.
+        pressed = False
         for code, shifted in keys:
-            state = self.mask | mask | (SHIFT if shifted else 0)
-            if state != self.mask:
-                self.modifiers(state)
+            shifted = shifted and not self.mask & SHIFT
+            if shifted != pressed:
+                self.event(MODIFIER_CODES["shift"], int(shifted))
+                self.modifiers(self.mask | (SHIFT if shifted else 0))
+                pressed = shifted
             for _ in range(repeat):
                 self.tap(code)
-            if state != self.mask:
-                self.modifiers(self.mask)
+        if pressed:
+            self.event(MODIFIER_CODES["shift"], 0)
+            self.modifiers(self.mask)
         self.pinned = {code for code in self.held if code in POOL}
 
     def tap(self, code):
@@ -761,7 +767,7 @@ class VirtualKeyboard:
                 self.modifiers(self.mask)
         if level3:
             self.event(level3, 1)
-        self.send([key], 0, repeat)
+        self.send([key], repeat)
         if level3:
             self.event(level3, 0)
         for code in reversed(pressed):
@@ -805,10 +811,12 @@ class VirtualKeyboard:
 
     def up(self, keysym, layout=None):
         placed = None if keysym in NAMED_MODIFIERS else layout and layout.place(keysym)
-        code = placed[0] if placed else FIXED.get(keysym, (None,))[0]
+        # The layout can differ from the one at down(), e.g. after a focus change.
+        codes = [placed[0]] if placed else []
+        codes += FIXED.get(keysym, ())[:1]
+        codes += [c for c, k in self.extra.items() if k == keysym]
+        code = next((c for c in codes if c in self.held), None)
         if code is None:
-            code = next((c for c, k in self.extra.items() if k == keysym), None)
-        if code not in self.held:
             raise ValueError("That key is not held")
         self.lift(code)
         self.connection.roundtrip()

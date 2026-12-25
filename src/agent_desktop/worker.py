@@ -37,7 +37,9 @@ from .effects import EffectLedger, ui_lines
 from .secret_text import hide_fields
 from .wayland import (
     BUTTONS,
+    FIXED,
     INVALID_MODIFIER,
+    MODIFIERS,
     BindLayout,
     InputActivity,
     Keysyms,
@@ -45,6 +47,7 @@ from .wayland import (
     VirtualKeyboard,
     VirtualPointer,
     WaylandError,
+    char_keysym,
     clear_selection,
     invalid_key,
     peer_pid,
@@ -473,6 +476,17 @@ HELD_MODIFIERS = {
 # Keys left held by a client that vanished are released after this long.
 KEY_HOLD_SECONDS = 30
 BIND_LAYOUT_SECONDS = 10
+# Viewers that pass key codes, not characters, on to a virtual machine, which reads
+# them through its own layout: a US one is assumed. Lower-case app ids.
+KEY_CODE_VIEWERS = {
+    "virt-viewer",
+    "remote-viewer",
+    "virt-manager",
+    "org.gnome.boxes",
+    "gnome-boxes",
+    "qemu",
+    "qemu-system-x86_64",
+}
 KEYBOARD = re.compile(r"[a-z0-9_]{1,32}(-[a-z0-9_]{1,32})?")
 CONTROLLER_ID = re.compile(r"[A-Za-z0-9._:@-]{1,64}")
 # Requests recorded in the session's action trace (trace.jsonl).
@@ -4462,6 +4476,12 @@ class Worker:
                         keyboard.type(chunk)
                     typed += len(chunk)
             self.last_keys = ("type", time.monotonic())
+            other = sum(char_keysym(c) not in FIXED for c in text)
+            if other and self.viewer_focused():
+                warning = (
+                    f"{other} characters are not on a US keyboard, so a virtual "
+                    "machine in this viewer gets others or none; verify the result."
+                )
             if nested and missing and not warning:
                 warning = (
                     f"{missing} characters have no key in the nested Hyprland's "
@@ -4479,7 +4499,7 @@ class Worker:
             self.settle_after("type", host)
             keyboard = self.keyboard()
             keysym = self.keysyms.resolve(key)
-            layout, warning = self.bind_layout()
+            layout, warning = self.bind_layout(modifiers)
             self.mark_mutation()
             if "alt" in modifiers:
                 self.place_pointer()
@@ -4609,16 +4629,32 @@ class Worker:
                 continue
         return None
 
-    def bind_layout(self):
+    def viewer_focused(self):
+        """Whether the focused window passes key codes on to a virtual machine."""
+        focused = self.focused_window()
+        return (
+            isinstance(focused, dict) and focused["app_id"].lower() in KEY_CODE_VIEWERS
+        )
+
+    def bind_layout(self, modifiers=()):
         """(layout shortcuts resolve through, warning), for Hyprland hosts.
 
-        (None, None) elsewhere, or when Hyprland resolves shortcuts through each
-        keyboard's own keymap and the virtual keyboard's positions already match.
+        (None, None) elsewhere, when Hyprland resolves shortcuts through each
+        keyboard's own keymap and the virtual keyboard's positions already match,
+        and for a virtual machine's viewer.
         """
         if self.info["mode"] != "host" or not self.env.get(
             "HYPRLAND_INSTANCE_SIGNATURE"
         ):
             return self.nested_layout()
+        if (
+            self.viewer_focused()
+            and "logo" not in modifiers
+            and not self.virtual_keyboard.mask & MODIFIERS["logo"]
+        ):
+            # Placed for a Dvorak host, ctrl+c would reach the machine as ctrl+i.
+            # Super chords are the compositor's.
+            return None, None
         now = time.monotonic()
         if self.bind_layout_cache and now < self.bind_layout_cache[0]:
             return self.bind_layout_cache[1:]

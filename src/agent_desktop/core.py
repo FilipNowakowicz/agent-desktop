@@ -1343,6 +1343,15 @@ def stop_host():
     return {"stopped": running, **destroy(running)}
 
 
+def continue_host():
+    """Say that the person's last input was for the session's own controls, such as
+    a shell's caption, so the agent need not wait for them."""
+    running = active_host_session()
+    if running:
+        leave_marker(manifest(running), "carry-on")
+    return {"session": running}
+
+
 def trace(session, limit=50):
     """The newest action-trace records (oldest first); readable after a crash."""
     path = session_path(session) / "trace.jsonl"

@@ -982,6 +982,10 @@ agent-desktop host status               # session, seconds_left and any waiting 
 agent-desktop host stop                 # end it now (bind this to a key if you like)
 ```
 
+- **Clicks on a session's own controls.** A shell that shows the session, such as a
+  caption with a Shrink button, can run `agent-desktop host continue` for a click there.
+  That input then does not make the agent wait or look again, if you stop using the
+  computer within a second. A changed focus still does.
 - **You come first.** When you use the mouse or keyboard, agent input is refused
   for about 3 seconds after your last activity ("UserActive", nothing sent).
   Activity is noticed after a 0.3 s pause in the agent's input, so a fast burst of

@@ -170,6 +170,7 @@ def changes(before, after):
             if live and current["host"]:
                 fields |= current["host"]
                 fields["stop_command"] = printed.command("host", "stop")
+                fields["continue_command"] = printed.command("host", "continue")
             emit(SESSION_EVENTS[current["status"]], session=ident, **fields)
         if not live:
             continue  # requests and control left in an ended session's record

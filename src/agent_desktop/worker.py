@@ -4056,9 +4056,10 @@ class Worker:
             ):
                 raise StaleObservation(
                     "The person, or a program outside these tools, used the "
-                    "computer after that screenshot; nothing was sent. Take a "
-                    "new screenshot (its token can look the same "
-                    "when the windows did not change; it is still the one to use)."
+                    "computer after your last screenshot; nothing was sent. Take "
+                    "a new screenshot, also if you passed no observation (its "
+                    "token can look the same when the windows did not change; it "
+                    "is still the one to use)."
                 )
         # destroy, take, release and viewer_start stay available to everyone:
         # they are lifecycle and person controls, never agent input.

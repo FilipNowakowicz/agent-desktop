@@ -907,7 +907,10 @@ class Toplevels:
                 self.connection.send(handle, 4, struct.pack("=I", self.seat))
                 break
         else:
-            raise ValueError(f"Unknown window: {window_id}")
+            raise ValueError(
+                f"Unknown window: {window_id}. Use an id from desktop_windows (CLI: "
+                "windows), which also lists windows on other workspaces"
+            )
         # A sync confirms request processing, not that activation was accepted.
         # Observe the compositor's state before allowing the caller to type.
         deadline = time.monotonic() + 2

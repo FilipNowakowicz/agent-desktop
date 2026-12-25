@@ -1531,6 +1531,39 @@ def node_matches(node, element=None, role=None, text=None, state=None, exact=Fal
     )
 
 
+def check_wait(
+    timeout=10,
+    stable_ms=0,
+    seconds=0,
+    state=None,
+    file=None,
+    contains=None,
+    key=None,
+    value=None,
+    **_conditions,
+):
+    """Refuse a wait's arguments that can never work, before anything runs."""
+    if not isinstance(timeout, (int, float)) or not 0 <= timeout <= 120:
+        raise DesktopError("Timeout must be between 0 and 120 seconds")
+    if not isinstance(stable_ms, int) or not 0 <= stable_ms <= 30000:
+        raise DesktopError("stable_ms must be an integer from 0 to 30000")
+    if not isinstance(seconds, (int, float)) or not 0 <= seconds <= 30:
+        raise DesktopError(
+            "seconds must be between 0 and 30; to wait longer, wait for a "
+            "condition (timeout up to 120) or add another wait"
+        )
+    if state is not None and state not in STATE_TESTS:
+        raise DesktopError(f"state must be one of {', '.join(STATE_TESTS)}")
+    if (contains is not None or key is not None) and file is None:
+        raise DesktopError("contains and key need a file")
+    if (key is None) != (value is None):
+        raise DesktopError("key and value go together")
+    if file is not None and (
+        not isinstance(file, str) or not file.startswith(("~/", "/"))
+    ):
+        raise DesktopError('file starts with "~/" (the session home) or "/"')
+
+
 def wait(
     session,
     title=None,
@@ -1569,14 +1602,16 @@ def wait(
     INI-style file (GSettings keyfile, .conf, .ini) `key` ("section/key")
     equals `value`. They need no screenshot or UI tree.
     """
-    if not isinstance(timeout, (int, float)) or not 0 <= timeout <= 120:
-        raise DesktopError("Timeout must be between 0 and 120 seconds")
-    if not isinstance(stable_ms, int) or not 0 <= stable_ms <= 30000:
-        raise DesktopError("stable_ms must be an integer from 0 to 30000")
-    if not isinstance(seconds, (int, float)) or not 0 <= seconds <= 30:
-        raise DesktopError("seconds must be between 0 and 30")
-    if state is not None and state not in STATE_TESTS:
-        raise DesktopError(f"state must be one of {', '.join(STATE_TESTS)}")
+    check_wait(
+        timeout=timeout,
+        stable_ms=stable_ms,
+        seconds=seconds,
+        state=state,
+        file=file,
+        contains=contains,
+        key=key,
+        value=value,
+    )
     # Every wait addresses an existing, controllable session, even a plain pause.
     # Its requests renew the caller's lease, so a long wait keeps control.
     request(session, "control", controller)
@@ -1585,14 +1620,8 @@ def wait(
     time.sleep(seconds)
     deadline = time.monotonic() + timeout
     wants_window = title is not None or app_id is not None
-    if (contains is not None or key is not None) and file is None:
-        raise DesktopError("contains and key need a file")
-    if (key is None) != (value is None):
-        raise DesktopError("key and value go together")
     target = None
     if file is not None:
-        if not isinstance(file, str) or not file.startswith(("~/", "/")):
-            raise DesktopError('file starts with "~/" (the session home) or "/"')
         target = (
             session_home(session) / file[2:] if file.startswith("~/") else Path(file)
         )
@@ -1852,7 +1881,17 @@ STEP_KEYS = {
     "key_up": ("key",),
     "focus": ("window",),
     "screenshot": ("region", "scale"),
+    "wait": ("seconds", *EXPECT_KEYS),
 }
+
+
+def check_step_waits(index, step):
+    """Refuse a step whose wait or expect can never work, before the run starts."""
+    for conditions in (step if step["action"] == "wait" else {}, step.get("expect")):
+        try:
+            check_wait(**(conditions or {}))
+        except DesktopError as error:
+            raise DesktopError(f"Step {index}: {error}. Nothing was run") from None
 
 
 def run_actions(
@@ -1916,6 +1955,7 @@ def run_actions(
             not isinstance(expect, dict) or not expect or set(expect) - set(EXPECT_KEYS)
         ):
             raise DesktopError(f"Step {index}: expect takes {', '.join(EXPECT_KEYS)}")
+        check_step_waits(index, step)
     if sum(step["action"] == "screenshot" for step in actions) > SCREENSHOT_STEPS:
         raise DesktopError(
             f"A run takes at most {SCREENSHOT_STEPS} screenshot steps. Nothing was run"

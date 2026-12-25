@@ -246,7 +246,7 @@ class HostTests(unittest.TestCase):
         observation = core.request(host, "screenshot")["observation"]
         core.request(self.person, "move", x=200, y=200)
         time.sleep(3.5)  # the pause is over, but the screenshot predates it
-        with self.assertRaisesRegex(core.DesktopError, "after that screenshot"):
+        with self.assertRaisesRegex(core.DesktopError, "after your last screenshot"):
             core.request(host, "move", x=30, y=30, observation=observation)
         # A picture the agent has not seen yet does not make it current.
         batch = core.run_actions(
@@ -255,7 +255,7 @@ class HostTests(unittest.TestCase):
             observation,
         )
         self.assertEqual(batch["completed"], 1)
-        self.assertIn("after that screenshot", batch["stopped"]["reason"])
+        self.assertIn("after your last screenshot", batch["stopped"]["reason"])
         fresh = core.request(host, "screenshot")["observation"]
         core.request(host, "move", x=30, y=30, observation=fresh)
         # A screen locker is running: nothing is sent until it is gone.

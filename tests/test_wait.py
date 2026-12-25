@@ -147,12 +147,11 @@ class WaitTests(unittest.TestCase):
         for bad in (-1, 31, "1"):
             with self.subTest(seconds=bad), self.assertRaises(core.DesktopError):
                 core.wait(self.session, seconds=bad)
-        result = core.run_actions(
-            self.session,
-            [{"action": "wait", "delay": 1}, {"action": "key", "key": "a"}],
-        )
-        self.assertEqual(result["completed"], 0)
-        self.assertIn("seconds", result["stopped"]["reason"])
+        with self.assertRaisesRegex(core.DesktopError, "delay; it takes seconds"):
+            core.run_actions(
+                self.session,
+                [{"action": "key", "key": "a"}, {"action": "wait", "delay": 1}],
+            )
 
     def test_changing_screen_never_settles(self):
         self.launch("Busy window", "while :; do date +%N; sleep 0.02; done")

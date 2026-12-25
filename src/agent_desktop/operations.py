@@ -499,6 +499,8 @@ def start(
     ):
         raise core.DesktopError("Invalid controller identifier")
     if kind == "actions":
+        for index, step in enumerate(actions):
+            core.check_step_waits(index, step)
         check_key_names(actions, info)
     operation_id = uuid.uuid4().hex
     root = directory(session)

@@ -242,6 +242,31 @@ class HostTests(unittest.TestCase):
         time.sleep(4.5)
         core.request(host, "move", x=40, y=40)
 
+    def test_a_click_on_the_sessions_own_controls_does_not_pause(self):
+        self.person_terminal()
+        self.assertIsNone(core.continue_host()["session"])
+        host = self.approved()
+        time.sleep(1)
+        observation = core.request(host, "screenshot")["observation"]
+        core.request(self.person, "move", x=200, y=200)
+        self.assertEqual(core.continue_host()["session"], host)
+        time.sleep(0.6)  # well within the usual pause
+        core.request(host, "move", x=30, y=30, observation=observation)
+        # Someone who goes on using the computer still comes first.
+        time.sleep(1)
+        core.request(self.person, "move", x=200, y=200)
+        core.continue_host()
+        self.person_moves_mouse(1.5)
+        with self.assertRaisesRegex(core.DesktopError, "UserActive"):
+            core.request(host, "move", x=40, y=40)
+        # And saying so once does not cover what they do later.
+        time.sleep(4.5)
+        core.request(host, "move", x=40, y=40)
+        time.sleep(1)
+        core.request(self.person, "move", x=210, y=210)
+        with self.assertRaisesRegex(core.DesktopError, "UserActive"):
+            core.request(host, "move", x=50, y=50)
+
     def test_old_screenshots_and_locked_screens_are_refused(self):
         self.person_terminal()
         host = self.approved()

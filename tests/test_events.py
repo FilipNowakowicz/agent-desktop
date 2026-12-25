@@ -160,6 +160,7 @@ class EventDerivationTests(unittest.TestCase):
         ready = {e["session"]: e for e in events.changes({}, first)}
         self.assertLessEqual(host.items(), ready["h"].items())
         self.assertIn("host stop", ready["h"]["stop_command"])
+        self.assertIn("host continue", ready["h"]["continue_command"])
         self.assertNotIn("client_pids", ready["p"])
         self.assertNotIn("stop_command", ready["p"])
         self.write("h", status="stopped", mode="host", **host)

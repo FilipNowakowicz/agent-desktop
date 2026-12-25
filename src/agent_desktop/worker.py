@@ -517,6 +517,9 @@ TYPE_CHUNK = 10
 # Written by `destroy` on a host session, for the same reason: the person's stop
 # must not wait for a long request to finish.
 STOP_REQUESTED = "stop-requested"
+# Written by `host continue`: the person's input until then was meant for a control
+# of the session itself, such as a shell's caption, so the agent need not wait.
+CARRY_ON = "carry-on"
 # On a host session, long typing pauses after this many more characters (2 s) to
 # notice the person: their input is told apart from ours only while we send none.
 HOST_TYPE_CHECK = 200
@@ -1173,11 +1176,28 @@ class Worker:
     def person_input(self):
         """Times the person (not the agent) resumed using the computer."""
         ours = self.agent_input
+        dismissed = self.carried_on()
         return [
             moment
             for moment in self.activity.resumed_at
             if not any(start - 0.05 <= moment <= end + 0.5 for start, end in ours)
+            and not (dismissed and moment <= dismissed)
         ]
+
+    def carried_on(self):
+        """When the person last said to carry on (monotonic), or None. It counts
+        only if their input stopped by then or within a second: someone who goes
+        on using the computer still comes first."""
+        try:
+            mark = float(Path(self.info["runtime"], CARRY_ON).read_text())
+        except (OSError, ValueError):
+            return None
+        mark -= time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
+        resumed = [t for t in self.activity.resumed_at if t <= mark]
+        if not resumed:
+            return None
+        stopped = [t for t in self.activity.idled_at if t >= resumed[-1]]
+        return mark if stopped and stopped[0] <= mark + 1 else None
 
     def host_unavailable(self):
         """Why the person's screen cannot take input now, or None: another

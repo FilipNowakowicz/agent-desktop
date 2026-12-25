@@ -19,6 +19,12 @@ shell reads it from the chat's own transcript.
 Found on the way: the shell's service had no `agent-desktop` on its `PATH`, so it never got
 any event. Its sign-in banners cannot have appeared. The same shell change fixes that.
 
+A click on the caption's Shrink button would pause the agent for 3 s and make its
+screenshot stale, like any use of the mouse. `host continue` (in the events as
+`continue_command`) lets the shell say that the click was for the caption. It counts only
+if the person then stops within a second, and a changed focus still makes the screenshot
+stale.
+
 Validation: new tests in `tests/test_events.py` and `tests/test_host.py`. Full suite: see the
 pull request.
 

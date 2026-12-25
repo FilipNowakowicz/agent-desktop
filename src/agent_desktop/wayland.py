@@ -1119,6 +1119,7 @@ class InputActivity:
         )
         self.idle = False
         self.resumed_at = []  # monotonic times of idle -> active transitions
+        self.idled_at = []  # and of active -> idle, `idle_ms` after the last input
         self.connection.listeners[notification] = self.event
         self.connection.roundtrip()
         self.connection.socket.settimeout(None)
@@ -1128,6 +1129,7 @@ class InputActivity:
     def event(self, opcode, _payload):
         if opcode == 0:  # idled
             self.idle = True
+            self.idled_at = [*self.idled_at[-19:], time.monotonic()]
         elif opcode == 1:  # resumed
             self.idle = False
             self.resumed_at = [*self.resumed_at[-19:], time.monotonic()]

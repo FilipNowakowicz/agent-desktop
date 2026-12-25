@@ -539,6 +539,22 @@ def leave_marker(info, name):
         pass
 
 
+def process_chain(pid=None):
+    """This process and its parents, nearest first. A shell finds the chat that
+    is using the screen by it: the chat's client is one of them, whether it runs
+    an MCP server or a CLI command that is gone a moment later."""
+    pid = os.getpid() if pid is None else pid
+    chain = []
+    while pid > 1 and pid not in chain:
+        chain.append(pid)
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            pid = int(stat.rsplit(")", 1)[1].split()[1])
+        except (OSError, IndexError, ValueError):
+            break
+    return chain
+
+
 def host_seconds_left(info):
     """Seconds until a host session expires (0 or less: it has), or None.
 
@@ -675,6 +691,7 @@ def create(
     renderer=None,
     render_device=None,
     size=None,
+    _host_reason=None,
 ):
     size = session_size(size)
     if size and mode != "headless":
@@ -760,6 +777,8 @@ def create(
         info["host_wayland"] = parent
         info["expires_at"] = time.time() + _host_minutes * 60
         info["expires_uptime"] = uptime() + _host_minutes * 60
+        info["reason"] = _host_reason
+        info["client_pids"] = process_chain()
         HOST_KEYS[session] = secrets.token_hex(32)
         info["host_key_sha256"] = digest(HOST_KEYS[session])
     from .worker import write_private
@@ -1136,7 +1155,7 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
         }
     if client_approved and not running:
         return {
-            **create("host", _host_minutes=minutes),
+            **create("host", _host_minutes=minutes, _host_reason=reason.strip()),
             "approved": "by the client",
             "browser": person_browser(),
         }
@@ -1248,7 +1267,11 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
     if running:
         destroy(running)
     return {
-        **create("host", _host_minutes=current.get("minutes", pending["minutes"])),
+        **create(
+            "host",
+            _host_minutes=current.get("minutes", pending["minutes"]),
+            _host_reason=pending["reason"],
+        ),
         "approved": True,
         **({"ended_session": running} if running else {}),
         "browser": person_browser(),

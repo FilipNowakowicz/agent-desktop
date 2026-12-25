@@ -137,6 +137,9 @@ class HostTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 20)
         self.assertEqual(result["approved"], "by the client")
         self.assertEqual(core.active_host_session(), result["session"])
+        info = core.manifest(result["session"])  # what a shell shows of it
+        self.assertEqual(info["reason"], "Open the report")
+        self.assertEqual(info["client_pids"][:2], [os.getpid(), os.getppid()])
         self.assertFalse((core.state_root() / core.HOST_REQUEST).exists())
         with self.assertRaisesRegex(core.DesktopError, "Minutes"):
             core.request_host("Too long", 999, client_approved=True)

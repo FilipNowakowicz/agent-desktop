@@ -141,7 +141,9 @@ class HostRequestTests(FakeDesktop):
         self.create.side_effect = None
         self.create.return_value = {"session": "fake"}
         core.request_host("test", 240, wait=0)
-        self.create.assert_called_once_with("host", _host_minutes=5)
+        self.create.assert_called_once_with(
+            "host", _host_minutes=5, _host_reason="test"
+        )
 
 
 class SecondClientTests(FakeDesktop):
@@ -165,7 +167,7 @@ class SecondClientTests(FakeDesktop):
         self.assertEqual(session, self.running)
         self.running = None
 
-    def started(self, mode, _host_minutes):
+    def started(self, mode, _host_minutes, _host_reason=None):
         self.assertIsNone(self.running, "two host sessions at once")
         return {"session": self.runs("bbbbbbbbbbbb", core.HOST_KEYS)}
 

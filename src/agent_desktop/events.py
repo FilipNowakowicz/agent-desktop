@@ -65,6 +65,13 @@ def state(session=None, offsets=None, finished=None):
             "owner": control.get("owner", "agent"),
             "request": control.get("request"),
             "last": control.get("last"),
+            "host": {
+                "reason": info.get("reason"),
+                "expires_at": info.get("expires_at"),
+                "client_pids": info.get("client_pids") or [],
+            }
+            if info.get("mode") == "host"
+            else None,
         }
         if info.get("status") not in LIVE:
             finished.add(info["id"])
@@ -160,6 +167,9 @@ def changes(before, after):
             fields = {"mode": current["mode"], "profile": current["profile"]}
             if current["status"] == "failed":
                 fields["error"] = current["error"]
+            if live and current["host"]:
+                fields |= current["host"]
+                fields["stop_command"] = printed.command("host", "stop")
             emit(SESSION_EVENTS[current["status"]], session=ident, **fields)
         if not live:
             continue  # requests and control left in an ended session's record

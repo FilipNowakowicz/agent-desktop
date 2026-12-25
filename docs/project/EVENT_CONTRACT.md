@@ -61,7 +61,7 @@ and no daemon. The first version rescans those files twice a second.
 
 | Event | Fields besides `at`, `event` and `session` |
 | --- | --- |
-| `session_started`, `session_ready`, `session_stopped`, `session_failed` | `mode`, `profile`, and `error` (first line only) for a failure |
+| `session_started`, `session_ready`, `session_stopped`, `session_failed` | `mode`, `profile`, and `error` (first line only) for a failure. For a host session that starts or is ready: `reason`, `expires_at`, `client_pids` (the process that asked and its parents, nearest first, so a shell can tell which chat it is) and `stop_command` |
 | `human_requested`, `human_withdrawn` | `reason`, `login`, `take_command`, `paste_command` |
 | `control_taken`, `control_returned` | `how`, and `browser` from a login handoff |
 | `host_requested`, `host_answered`, `host_expired` | `request`, `reason`, `minutes`, `ends_session` (the running host session that allowing would end), `answer`, `approve_command`, `deny_command` |

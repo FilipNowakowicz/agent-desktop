@@ -3,6 +3,17 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
+## Unreleased
+
+- **Fixed:** a virtual machine in a viewer got typed shifted characters without their Shift
+  (`:` as `;`), and shortcuts from a Hyprland host with another layout as other keys
+  (`ctrl+c` as Tab on Dvorak). `type` now warns about characters a US keyboard lacks there.
+- **Changed:** a `wait` or `expect` that can never work, such as `seconds` above 30, is
+  refused before a run's first step, not when its turn comes.
+- **Changed:** a `screenshot` step with a region waits only for that region to be still.
+- **Changed:** clearer refusals for an unknown window id, and for input sent without a token
+  after the person used the computer.
+
 ## 0.2.3 - 2026-12-23
 
 - **Security:** a name that is no key, such as a password sent to `desktop_key` by mistake,

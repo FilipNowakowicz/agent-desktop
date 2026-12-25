@@ -5,6 +5,34 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-25 — Usage review for 12-23 to 12-25, and three fixes
+
+[Report](../trials/2026-12-25-a-transfer-across-two-windows.md): 106 calls in 3 transcripts,
+39 of them new use. A guided transfer between a web account and an application in a virtual
+machine, on the person's own screen. Three fixes, each its own pull request:
+
+- **Keys for a viewer (#317).** A viewer passes key codes on and drops the modifier mask. `type` sent
+  shifted characters with a mask only; it now presses Shift, held through a run of them. On a
+  Hyprland host `key` placed `ctrl+c` for the host's Dvorak layout, so the machine read
+  `ctrl+i`. With a known viewer focused, shortcuts use US positions, except those with `logo`.
+- **Waits checked first (#318).** `run_actions` and `operation start` check the arguments of every
+  `wait` and `expect` before the first step. An unknown window id and input refused after the
+  person's own input now say what to do.
+- **Regions settle by themselves (#319).** `settle` compared the whole screen also for a picture of
+  one region.
+
+Keys were reproduced on `54b8174` with a throwaway QEMU guest (busybox `showkey -a` on its
+serial port) in `remote-viewer`, first in a private session, then in a Hyprland 0.57.2 with
+`kb_variant = "dvorak"` nested in a guarded private session, attached to as a stand-in host.
+Before: `echo 'a; b.c' 7 9d0` and Tab. After: the exact text and `ctrl+c`. Nested Hyprland
+falls back to real devices when it cannot reach the parent compositor, even with
+`AQ_BACKEND=wayland`: check the socket first and set `LIBSEAT_BACKEND` to a name that does not
+exist.
+
+Validation: full desktop suite on each branch. `test_firefox_exposes_its_page` fails on all of
+them and on `54b8174`: Firefox 162.0.1 opens a new profile with a modal terms-of-use dialog,
+which hides the page from accessibility. Not changed here; it needs a decision.
+
 ## 2026-12-23 — A page that does not load is reported at once
 
 From the usage review below: a failed page load cost 30 s of waiting and no reply named it.

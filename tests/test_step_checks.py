@@ -16,11 +16,32 @@ class ActionStepTests(unittest.TestCase):
         with self.assertRaisesRegex(core.DesktopError, "amount, direction.*dx, dy"):
             core.run_actions("no-such-session", steps)
 
+    def test_an_impossible_wait_is_refused_before_the_steps_ahead_of_it(self):
+        click = {"action": "click", "x": 1, "y": 2}
+        for wait, reason in (
+            ({"action": "wait", "seconds": 35}, "seconds must be between 0 and 30"),
+            ({"action": "wait", "title": "A", "timeout": 500}, "Timeout must be"),
+            ({"action": "wait", "windows": "A"}, "does not take windows"),
+            ({**click, "expect": {"element": "A", "state": "on"}}, "state must be"),
+            ({**click, "expect": {"file": "report.odt"}}, "file starts with"),
+        ):
+            with (
+                self.subTest(reason=reason),
+                mock.patch.object(core, "request") as request,
+                self.assertRaisesRegex(
+                    core.DesktopError, f"Step 1: .*{reason}.*Nothing was run"
+                ),
+            ):
+                core.run_actions("no-such-session", [click, wait])
+            request.assert_not_called()
+
     def test_known_keys_and_expect_pass_validation(self):
         # Validation passes, so the run fails later, at the missing session.
         steps = [
             {"action": "scroll", "dy": 3, "x": 1, "y": 2},
             {"action": "key", "key": "Return", "expect": {"title": "Saved"}},
+            {"action": "wait", "seconds": 1, "title": "Saved", "stable_ms": 300},
+            {"action": "wait", "file": "~/a.conf", "key": "a/b", "value": "1"},
         ]
         try:
             core.run_actions("no-such-session", steps)

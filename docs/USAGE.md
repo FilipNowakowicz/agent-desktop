@@ -598,7 +598,8 @@ Pointer moves, drags, scrolls and window focus are steps here (MCP has no separa
 tools for them): `{"action": "move", "x": 300, "y": 200}` (hover),
 `{"action": "drag", "x": 300, "y": 400, "to_x": 900, "to_y": 400}`,
 `{"action": "scroll", "dy": 3, "x": 640, "y": 360}` and
-`{"action": "focus", "window": "WINDOW_ID"}` (ids from `desktop_windows`).
+`{"action": "focus", "window": "WINDOW_ID"}` (ids from `desktop_windows`; on Hyprland a
+window on another workspace brings that workspace up).
 A double click is one step, `{"action": "click", "x": 300, "y": 200, "count": 2}`
 (`desktop_click(count=2)`, CLI `click --count 2`): its two presses are about 0.08 s
 apart; GTK and Qt allow 0.4 s. Two separate clicks may or may not join, because each
@@ -612,6 +613,8 @@ after the previous step (or the given screenshot token); otherwise the run stops
 and reports the step and reason. `wait` and `focus` steps expect a change and take
 a new baseline. Popups and changes inside a window are not detected, so verify the result:
 `screenshot=true` appends the settled screen after the last step that ran.
+A `wait` or `expect` with arguments that can never work, such as `seconds` above 30, is
+refused before the first step runs.
 
 ### Screenshots between steps
 

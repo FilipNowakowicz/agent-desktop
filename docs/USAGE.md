@@ -972,7 +972,9 @@ it only when the client really asks for that tool, even in modes that skip its
 other prompts (see [Integrations](INTEGRATIONS.md#asking-in-claude-code)): with it
 and no such prompt, an agent gets your screen without asking. While another client's
 session runs, that question is not enough, since it does not say that session would
-end: the normal request follows. The CLI ignores the variable.
+end: the normal request follows. If the client's question does say so, set
+`client-takeover` instead, and allowing it ends that session. The CLI ignores the
+variable.
 
 ```sh
 agent-desktop host start --minutes 10   # for CLI use: prints the session and its key

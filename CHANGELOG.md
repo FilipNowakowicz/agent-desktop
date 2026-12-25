@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Added:** `AGENT_DESKTOP_HOST_APPROVAL=client-takeover`, for a client whose own prompt
+  says that allowing ends another agent's session: no notification follows then either.
 - **Added:** events of a host session carry `client_pids`, `reason`, `expires_at`,
   `stop_command` and `continue_command`, so a desktop shell can show which chat has the
   screen. `host continue` keeps a click on such a shell's controls from pausing the agent.

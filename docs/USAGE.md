@@ -980,6 +980,10 @@ agent-desktop host status               # session, seconds_left and any waiting 
 agent-desktop host stop                 # end it now (bind this to a key if you like)
 ```
 
+- **Clicks on a session's own controls.** A shell that shows the session, such as a
+  caption with a Shrink button, can run `agent-desktop host continue` for a click there.
+  That input then does not make the agent wait or look again, if you stop using the
+  computer within a second. A changed focus still does.
 - **You come first.** When you use the mouse or keyboard, agent input is refused
   for about 3 seconds after your last activity ("UserActive", nothing sent).
   Activity is noticed after a 0.3 s pause in the agent's input, so a fast burst of
@@ -1143,7 +1147,9 @@ With `--follow`, it then prints changes as they happen, so a desktop shell or
 notifier can show them. Examples are `human_requested` with the agent's reason and a
 `take_command` that runs as printed, `control_returned`, `host_requested` with
 `approve_command` and `deny_command`, `operation_finished`, `batch_stopped` and
-`step_uncertain`. You answer with the usual verbs (`take`, `release`, `host approve`,
+`step_uncertain`. A host session's `session_ready` also carries its reason, when it
+expires, a `stop_command` and `client_pids`, which tell a shell which chat is using
+your screen. You answer with the usual verbs (`take`, `release`, `host approve`,
 `host deny`); the stream itself approves nothing. It reads only files the runtime
 already writes and never prints typed text, page text, titles, URLs or arguments.
 The fields are listed in [the event contract](project/EVENT_CONTRACT.md).

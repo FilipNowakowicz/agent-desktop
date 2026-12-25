@@ -5,6 +5,9 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Added:** events of a host session carry `client_pids`, `reason`, `expires_at`,
+  `stop_command` and `continue_command`, so a desktop shell can show which chat has the
+  screen. `host continue` keeps a click on such a shell's controls from pausing the agent.
 - **Fixed:** a virtual machine in a viewer got typed shifted characters without their Shift
   (`:` as `;`), and shortcuts from a Hyprland host with another layout as other keys
   (`ctrl+c` as Tab on Dvorak). `type` now warns about characters a US keyboard lacks there.

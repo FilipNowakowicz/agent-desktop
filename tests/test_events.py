@@ -151,6 +151,26 @@ class EventDerivationTests(unittest.TestCase):
         third = events.changes(second, events.state(offsets={}))
         self.assertEqual(self.names(third), ["host_expired"])
 
+    def test_a_host_session_names_its_client_and_how_to_stop_it(self):
+        """A shell shows whose session it is, for how long, and a stop button."""
+        host = {"reason": "Open a page", "expires_at": 5.0, "client_pids": [12, 7]}
+        self.write("h", status="ready", mode="host", **host)
+        self.write("p", status="ready", mode="headless", reason="no", client_pids=[1])
+        first = events.state(offsets={})
+        ready = {e["session"]: e for e in events.changes({}, first)}
+        self.assertLessEqual(host.items(), ready["h"].items())
+        self.assertIn("host stop", ready["h"]["stop_command"])
+        self.assertIn("host continue", ready["h"]["continue_command"])
+        self.assertNotIn("client_pids", ready["p"])
+        self.assertNotIn("stop_command", ready["p"])
+        self.write("h", status="stopped", mode="host", **host)
+        ended = events.changes(first, events.state(offsets={}))
+        self.assertEqual(self.names(ended), ["session_stopped"])
+        self.assertNotIn("stop_command", ended[0])
+
+    def test_process_chain_reaches_the_parent(self):
+        self.assertEqual(core.process_chain()[:2], [os.getpid(), os.getppid()])
+
     def test_trace_outcomes_and_operations_without_content(self):
         path = self.write("s1", status="ready")
         offsets = {}

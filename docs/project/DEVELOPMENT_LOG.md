@@ -5,6 +5,29 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-25 — A shell can tell which chat is using the screen
+
+While an agent used the maintainer's screen from a chat on another workspace, nothing
+showed what it was saying, that it had finished or that it was asking something. The
+quiet-shell caption that shows this lives in the NixOS configuration repository. It needs
+to know whose session it is, so `session_started` and `session_ready` of a host session now
+carry `reason`, `expires_at`, `stop_command` and `client_pids`: the requesting process and
+its parents. The whole chain is kept because a CLI command is gone a moment later, while the
+chat's client above it lives on. What the chat says is not part of the event stream; the
+shell reads it from the chat's own transcript.
+
+Found on the way: the shell's service had no `agent-desktop` on its `PATH`, so it never got
+any event. Its sign-in banners cannot have appeared. The same shell change fixes that.
+
+A click on the caption's Shrink button would pause the agent for 3 s and make its
+screenshot stale, like any use of the mouse. `host continue` (in the events as
+`continue_command`) lets the shell say that the click was for the caption. It counts only
+if the person then stops within a second, and a changed focus still makes the screenshot
+stale.
+
+Validation: new tests in `tests/test_events.py` and `tests/test_host.py`. Full suite: see the
+pull request.
+
 ## 2026-12-25 — Usage review for 12-23 to 12-25, and three fixes
 
 [Report](../trials/2026-12-25-a-transfer-across-two-windows.md): 106 calls in 3 transcripts,

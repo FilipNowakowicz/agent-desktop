@@ -13,6 +13,7 @@ from .core import (
     activity,
     answer_host,
     attach_profile,
+    continue_host,
     create,
     delete_profile,
     destroy,
@@ -320,10 +321,11 @@ def main():
     )
     hosting.add_argument(
         "action",
-        choices=("start", "approve", "deny", "stop", "request", "status"),
+        choices=("start", "approve", "deny", "stop", "continue", "request", "status"),
         help="approve/deny: answer a waiting request; start: allow without one "
         "(for commands given the printed key); stop: end the host session, "
-        "whoever it is for; request: ask as an agent would",
+        "whoever it is for; continue: my last input was not meant to pause the "
+        "agent; request: ask as an agent would",
     )
     hosting.add_argument("reason", nargs="?", help="for request")
     hosting.add_argument(
@@ -502,6 +504,8 @@ def main():
                 result = answer_host(False)
             elif action == "stop":
                 result = stop_host()
+            elif action == "continue":
+                result = continue_host()
             elif action == "request":
                 result = {"status": "pending"}
                 minutes = 15 if args["minutes"] is None else args["minutes"]

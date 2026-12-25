@@ -3173,34 +3173,38 @@ class Worker:
         output = self.virtual_pointer.output
         return [output["width"], output["height"]]
 
+    def region_arguments(self, region):
+        """grim's arguments for a region of the desktop; none for all of it."""
+        if region is None:
+            return []
+        if (
+            not isinstance(region, list)
+            or len(region) != 4
+            or not all(isinstance(v, int) and not isinstance(v, bool) for v in region)
+        ):
+            raise ValueError("Region must be [x, y, width, height] integers")
+        self.virtual_pointer.connection.roundtrip()
+        output = self.virtual_pointer.output
+        x, y, width, height = region
+        if (
+            x < 0
+            or y < 0
+            or width < 1
+            or height < 1
+            or x + width > output["width"]
+            or y + height > output["height"]
+        ):
+            raise ValueError(
+                f"Region must lie within the {output['width']}x{output['height']} desktop"
+            )
+        return ["-g", f"{x},{y} {width}x{height}"]
+
     def screenshot(self, region=None, scale=None):
         self.virtual_pointer.connection.roundtrip()
         output = self.virtual_pointer.output
         region_given = region is not None
-        arguments = []
-        if region is not None:
-            if (
-                not isinstance(region, list)
-                or len(region) != 4
-                or not all(
-                    isinstance(v, int) and not isinstance(v, bool) for v in region
-                )
-            ):
-                raise ValueError("Region must be [x, y, width, height] integers")
-            x, y, width, height = region
-            if (
-                x < 0
-                or y < 0
-                or width < 1
-                or height < 1
-                or x + width > output["width"]
-                or y + height > output["height"]
-            ):
-                raise ValueError(
-                    f"Region must lie within the {output['width']}x{output['height']} desktop"
-                )
-            arguments += ["-g", f"{x},{y} {width}x{height}"]
-        else:
+        arguments = self.region_arguments(region)
+        if not region_given:
             region = [0, 0, output["width"], output["height"]]
         if scale is not None:
             # Enlarging only helps a crop: a small region seen more sharply.
@@ -3274,13 +3278,14 @@ class Worker:
         for old in shots[: max(0, len(shots) - (keep - 1))]:
             old.unlink(missing_ok=True)
 
-    def capture_pixels(self):
-        """Capture the output as raw RGB without writing a file."""
+    def capture_pixels(self, region=None):
+        """Capture the output, or a region of it, as raw RGB without writing a file."""
+        area = self.region_arguments(region)
         if self.compositor.poll() is not None:
             raise RuntimeError("Private compositor has exited")
         try:
             result = subprocess.run(
-                [self.info["tools"]["grim"], "-t", "ppm", "-"],
+                [self.info["tools"]["grim"], *area, "-t", "ppm", "-"],
                 env=self.env,
                 capture_output=True,
                 timeout=10,
@@ -3350,8 +3355,11 @@ class Worker:
         if last == kind and time.monotonic() - at < 1 and not host:
             self.settle()
 
-    def settle(self, quiet=0.15, limit=1.0):
+    def settle(self, quiet=0.15, limit=1.0, region=None):
         """Wait until the screen has not changed for `quiet` seconds, at most `limit`.
+
+        With a `region`, only changes inside it count: a clock or an animation
+        elsewhere does not hold back a picture of that part.
 
         A key sent while an application is still working through typed text can
         overtake it: LibreOffice applied Home and Down after the text sent before
@@ -3362,15 +3370,22 @@ class Worker:
         """
         started = time.monotonic()
         deadline = started + limit
-        token = self.frame(None)["frame"]
+        last = self.capture_pixels(region)
         quiet_since = time.monotonic()
         while time.monotonic() - quiet_since < quiet and time.monotonic() < deadline:
             if self.take_requested():
                 break  # the caller checks again and gives way
             time.sleep(0.03)
-            latest = self.frame(token)
-            token, box = latest["frame"], latest["changed"]
-            if box == "unknown" or (box and box[2] * box[3] > SETTLE_AREA):
+            latest = self.capture_pixels(region)
+            width, height, pixels = latest
+            # Another size: the output itself changed.
+            box = (
+                changed_box(last[2], pixels, width, height)
+                if last[:2] == latest[:2]
+                else [0, 0, width, height]
+            )
+            last = latest
+            if box and box[2] * box[3] > SETTLE_AREA:
                 quiet_since = time.monotonic()
         return {
             "settled": (
@@ -4229,6 +4244,8 @@ class Worker:
             if not unseen:
                 self.screenshot_at = time.monotonic()
             settled = None
+            changed_only = request.get("changed_only") is True
+            region = None if changed_only else request.get("region")
             if request.get("settle_ms") is not None:
                 quiet = request["settle_ms"]
                 limit = request.get("settle_timeout_ms", 3000)
@@ -4241,16 +4258,16 @@ class Worker:
                         "settle_ms must be 1-2000 and settle_timeout_ms from "
                         "settle_ms to 10000"
                     )
-                settled = self.settle(quiet / 1000, limit / 1000)
+                settled = self.settle(quiet / 1000, limit / 1000, region)
             elif host and self.just_acted():
                 # Right after the agent's own input (a workspace switch, a new
                 # window) the person's compositor is often still animating.
-                settled = self.settle(0.15, 1.0)
-            if request.get("changed_only") is True:
+                settled = self.settle(0.15, 1.0, region)
+            if changed_only:
                 capture = self.changed_screenshot(request.get("scale"))
             else:
-                capture = self.screenshot(request.get("region"), request.get("scale"))
-                if request.get("region") is None and request.get("track") is True:
+                capture = self.screenshot(region, request.get("scale"))
+                if region is None and request.get("track") is True:
                     self.seen = self.capture_pixels()  # for later changed_only
             if settled:
                 capture.update(settled)

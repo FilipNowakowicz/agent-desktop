@@ -103,9 +103,11 @@ so that answer is the only one (see [host sessions](USAGE.md#your-own-screen-hos
 Keep the hook and the variable together: the variable without the hook lets an
 agent use the screen without asking. If another agent's session is running, the
 desktop notification follows, because only it says that allowing ends that session.
+To be asked in Claude Code then too, add to the hook's reason that allowing ends
+another agent's session on your screen, and set the variable to `client-takeover`.
 In bypass mode an agent can still run
 `agent-desktop host start` through its shell, so a matching hook on that command
-is worth adding too.
+is worth adding too; `host request` there asks with the notification.
 
 The reason is written for two readers, because Claude Code shows it in two places:
 

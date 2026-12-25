@@ -5,6 +5,20 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-25 — Taking over the screen can be asked in the client too
+
+The maintainer wants Claude Code's prompt to be the only way Claude asks for the screen. A
+request while another agent had it still used the notification, because the client's prompt
+did not say that session would end. With `AGENT_DESKTOP_HOST_APPROVAL=client-takeover` the
+prompt says so and the notification is skipped. `client` keeps its meaning, so an older hook
+cannot end a session unannounced, and an older server reads the new value as unset and asks.
+
+The notification stays for Codex. Codex 0.180.0 rejects a hook's `ask`, skips its MCP tool
+prompts with `--dangerously-bypass-approvals-and-sandbox`, and in that mode declined a form
+elicitation in 0.0 s without showing it (tried in the terminal app).
+
+Validation: a new test in `tests/test_host_request.py`. Full suite: see the pull request.
+
 ## 2026-12-25 — A shell can tell which chat is using the screen
 
 While an agent used the maintainer's screen from a chat on another workspace, nothing

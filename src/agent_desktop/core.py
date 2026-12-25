@@ -1102,11 +1102,14 @@ def client_approves_host(environ=None):
 
     Set AGENT_DESKTOP_HOST_APPROVAL=client in the MCP server's environment only
     when the client itself prompts the person for that tool call, for example a
-    Claude Code PreToolUse hook that answers "ask". The CLI ignores it.
+    Claude Code PreToolUse hook that answers "ask". The CLI ignores it. Returns
+    "takeover" for "client-takeover": that prompt also says that allowing ends
+    another agent's session on the screen.
     """
-    return (environ if environ is not None else os.environ).get(
+    value = (environ if environ is not None else os.environ).get(
         "AGENT_DESKTOP_HOST_APPROVAL"
-    ) == "client"
+    )
+    return "takeover" if value == "client-takeover" else value == "client"
 
 
 def write_host_request(path, request):
@@ -1137,8 +1140,8 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
 
     With `client_approved`, the MCP client has already asked the person to allow
     this call (see `client_approves_host`), so the session starts at once with no
-    notification of its own. Not while another client's session runs: that
-    question did not say it would end.
+    notification of its own. Another client's running session ends only with
+    "takeover", when that question said so; otherwise the person is asked here.
     """
     if not isinstance(reason, str) or not 0 < len(reason.strip()) <= 300:
         raise DesktopError("Reason must be a nonempty string of at most 300 characters")
@@ -1153,10 +1156,13 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
             "approved": "already running",
             "browser": person_browser(),
         }
-    if client_approved and not running:
+    if client_approved and (not running or client_approved == "takeover"):
+        if running:
+            destroy(running)
         return {
             **create("host", _host_minutes=minutes, _host_reason=reason.strip()),
             "approved": "by the client",
+            **({"ended_session": running} if running else {}),
             "browser": person_browser(),
         }
     try:

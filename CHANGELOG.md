@@ -5,6 +5,8 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Added:** `AGENT_DESKTOP_HOST_APPROVAL=client-takeover`, for a client whose own prompt
+  says that allowing ends another agent's session: no notification follows then either.
 - **Fixed:** a virtual machine in a viewer got typed shifted characters without their Shift
   (`:` as `;`), and shortcuts from a Hyprland host with another layout as other keys
   (`ctrl+c` as Tab on Dvorak). `type` now warns about characters a US keyboard lacks there.

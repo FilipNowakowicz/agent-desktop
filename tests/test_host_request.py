@@ -228,6 +228,25 @@ class SecondClientTests(FakeDesktop):
         self.assertEqual(self.running, first)
         self.create.assert_not_called()
 
+    def test_a_client_prompt_that_says_so_ends_the_other_session(self):
+        approves = core.client_approves_host
+        self.assertEqual(
+            approves({"AGENT_DESKTOP_HOST_APPROVAL": "client-takeover"}), "takeover"
+        )
+        self.assertIs(approves({"AGENT_DESKTOP_HOST_APPROVAL": "client"}), True)
+        self.assertIs(approves({"AGENT_DESKTOP_HOST_APPROVAL": "takeover"}), False)
+        self.notify_send()
+        first = self.runs("aaaaaaaaaaaa", {})
+        reply = core.request_host("Report", 5, wait=0, client_approved="takeover")
+        self.assertEqual(reply["ended_session"], first)
+        self.assertEqual(self.running, reply["session"])
+        self.popen.assert_not_called()
+        self.assertFalse(self.request_file().exists())
+        # Its own session is given back, not ended and started again.
+        again = core.request_host("More", 5, wait=0, client_approved="takeover")
+        self.assertEqual(again["session"], reply["session"])
+        self.destroy.assert_called_once_with(first)
+
     def test_an_answer_covers_only_the_session_it_named(self):
         for before in (None, "aaaaaaaaaaaa"):
             with self.subTest(before=before):

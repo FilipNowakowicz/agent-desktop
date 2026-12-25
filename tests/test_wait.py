@@ -75,6 +75,15 @@ class WaitFileTests(unittest.TestCase):
         self.assertTrue(self.waited(None)["satisfied"])
 
 
+def overlap(a, b):
+    return (
+        a[0] < b[0] + b[2]
+        and b[0] < a[0] + a[2]
+        and a[1] < b[1] + b[3]
+        and b[1] < a[1] + a[3]
+    )
+
+
 @unittest.skipUnless(
     all(shutil.which(t) for t in ("labwc", "grim", "foot", "dbus-daemon")),
     "desktop tools unavailable",
@@ -168,6 +177,50 @@ class WaitTests(unittest.TestCase):
         self.assertEqual(shot["settled"], "changing")
         self.assertGreaterEqual(shot["settle_ms"], 1000)
         self.assertTrue(Path(shot["path"]).exists())
+
+    def test_a_region_settles_while_the_rest_changes(self):
+        self.launch("Busy window", "while :; do date +%N; sleep 0.02; done")
+        self.assertTrue(core.wait(self.session, title="Busy", timeout=15)["satisfied"])
+        time.sleep(0.5)
+        width, height = core.request(self.session, "status")["size"]
+        box = self.changing_box()
+        corners = ([0, 0, 40, 40], [width - 40, height - 40, 40, 40])
+        still = next(c for c in corners if not overlap(c, box))
+        result = core.run_actions(
+            self.session, [{"action": "screenshot", "region": still}]
+        )
+        shot = result["screenshots"][0]
+        self.assertEqual(shot["settled"], "quiet")
+        self.assertLess(shot["settle_ms"], 1500)
+        self.assertIn("observation", shot)
+        # The part that changes still counts.
+        busy = core.request(
+            self.session,
+            "screenshot",
+            region=box,
+            settle_ms=300,
+            settle_timeout_ms=1000,
+        )
+        self.assertEqual(busy["settled"], "changing")
+        with self.assertRaisesRegex(core.DesktopError, "Region must lie within"):
+            core.request(
+                self.session, "screenshot", region=[0, 0, width + 1, 9], settle_ms=300
+            )
+
+    def changing_box(self):
+        """Around everything that changed on screen within a second."""
+        frame = core.request(self.session, "frame")["frame"]
+        boxes = []
+        for _ in range(10):
+            time.sleep(0.1)
+            latest = core.request(self.session, "frame", since=frame)
+            frame = latest["frame"]
+            if latest["changed"]:
+                boxes.append(latest["changed"])
+        left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
+        right = max(b[0] + b[2] for b in boxes)
+        bottom = max(b[1] + b[3] for b in boxes)
+        return [left, top, right - left, bottom - top]
 
     def test_frames_report_changed_region(self):
         first = core.request(self.session, "frame")

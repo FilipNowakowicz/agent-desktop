@@ -632,7 +632,10 @@ file dialog before the next steps close it:
 
 - **Options.** `region` and `scale` as for `screenshot`. Without them it shows the whole
   screen; over MCP at the scale of the screenshot you planned from. It is taken once the
-  screen is still, like `screenshot=true`.
+  screen is still, like `screenshot=true`. With a `region` only that part has to be
+  still, so on a screen that never stops changing (a video, an animated page, your own
+  desktop), a last step with a region is up to 3 s faster than `screenshot=true`. It has
+  an observation token too.
 - **Number.** At most 4 in one call, plus the final `screenshot=true` one. More are
   refused before anything runs.
 - **Order.** `screenshots` lists them by `step`. The MCP reply has the images in that

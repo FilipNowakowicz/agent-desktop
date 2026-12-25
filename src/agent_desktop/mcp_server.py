@@ -609,7 +609,9 @@ def desktop_actions(
     "screenshots" lists each with its step. Plan further input from the last
     screen only: earlier ones have no observation token, and coordinates of later
     steps stay in the screenshot you passed. A screenshot step does not accept a
-    new window; put a wait step for its title before it.
+    new window; put a wait step for its title before it. With a region, only that
+    part has to be still: on a screen that never stops changing, end with such a
+    step instead of screenshot=true, which then takes the full 3 s.
     """
     try:
         scale = look_scale(session, observation)

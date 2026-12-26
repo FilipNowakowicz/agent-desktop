@@ -5,6 +5,21 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-26 — One command runs the desktop suite
+
+Sessions kept writing their own `nix shell` line and wrapper for the desktop suite, and
+runs failed on missing tools or on imports. `scripts/desktop_suite.py` supplies missing
+tools from `runtime/nix` and missing applications from the current nixpkgs, runs each test
+module in its own process and prints one line for each. AGENTS.md no longer suggests
+`python -m unittest tests.NAME`: it fails for modules that import a sibling, such as
+`test_browser_frames`.
+
+Validation: `tests/test_desktop_suite.py`. On the build worker, seven modules at a time:
+77 of 77 modules OK. With applications from the nixpkgs that `runtime/nix` pins, two
+Chromium upload tests in `test_mixed_workflow` failed there each time: its Chromium is
+153.0.8010.52, and they pass with 159.0.8154.107. On the workstation, where only some
+modules were run, `test_firefox_exposes_its_page` still fails, as recorded on 2026-12-25.
+
 ## 2026-12-25 — Taking over the screen can be asked in the client too
 
 The maintainer wants Claude Code's prompt to be the only way Claude asks for the screen. A

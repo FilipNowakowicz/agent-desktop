@@ -42,7 +42,13 @@ uv sync --managed-python --locked
 uv run ruff check src scripts tests benchmarks
 uv run ruff format --check src scripts tests benchmarks
 uv run python -m unittest discover -s tests          # a few minutes
-uv run python -m unittest tests.test_mcp -v          # one module (from repo root)
+```
+
+Desktop suite, or only the named modules, with missing tools supplied by Nix
+(`--jobs N` for several at a time; also works under `on-worker run`):
+
+```sh
+uv run scripts/desktop_suite.py [test_mcp ...]
 ```
 
 - Run Python as `uv run python`, not bare `python3` (which lacks the project

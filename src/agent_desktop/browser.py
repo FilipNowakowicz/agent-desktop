@@ -451,7 +451,8 @@ class Browser:
     own_tabs = acting = None
     left_open = ()  # tabs with a dialog that is the person's to answer
 
-    def __init__(self, url, timeout=10, held_wait=10):
+    def __init__(self, url, timeout=10, held_wait=10, own_tabs=None):
+        self.own_tabs = own_tabs
         deadline = time.monotonic() + held_wait
         while True:
             # No keepalive pings: every command has its own timeout, and a
@@ -494,6 +495,9 @@ class Browser:
             except Exception:
                 self.socket.close()
                 raise
+        # First, as the page that Firefox was started with may open a dialog now.
+        # Not optional: an unanswered dialog blocks its tab.
+        self.command("session.subscribe", {"events": PROMPT_EVENTS})
         try:
             # From the start, so a page's first requests are known to be open.
             self.command("session.subscribe", {"events": SETTLE_EVENTS})
@@ -504,10 +508,32 @@ class Browser:
             self.download_events = True
         except BrowserError:
             self.download_events = False
-        # Not optional: an unanswered dialog blocks its tab.
-        self.command("session.subscribe", {"events": PROMPT_EVENTS})
+        if own_tabs is None:
+            self.dismiss_open()
         self.context = None
         self.frame_names = {}
+
+    def dismiss_open(self):
+        """Dismiss what opened before this connection: no event tells of it."""
+        tree = self.command("browsingContext.getTree", {"maxDepth": 0})["contexts"]
+        for tab in tree:
+            seen = len(self.dialogs)
+            try:
+                self.command(
+                    "browsingContext.handleUserPrompt",
+                    {"context": tab["context"], "accept": False},
+                )
+            except BrowserError:
+                continue  # none is open, or its event came and answered it
+            if len(self.dialogs) == seen:
+                self.dialogs.append(
+                    {
+                        "type": "unknown",
+                        "text": "unknown: opened before the browser connection",
+                        "accepted": False,
+                        "context": tab["context"],
+                    }
+                )
 
     def answer_with(self, accept, text=None):
         """Accept the dialogs this action opens (text answers a prompt). Any that

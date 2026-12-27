@@ -29,6 +29,9 @@ Rename</button>
 <button id=missing disabled>Nothing</button><input id=field>
 <iframe src=/frame></iframe>"""
 FRAME = "<button id=inner onclick=\"alert('In a frame')\">Inner</button>"
+ONLOAD = (
+    "<title>New</title><script>document.title='got ' + confirm('Now?')</script>Text"
+)
 UNSAVED = """<!doctype html><title>Unsaved</title><input id=field>
 <script>addEventListener("beforeunload", (e) => e.preventDefault())</script>"""
 
@@ -97,6 +100,7 @@ class DialogTests(unittest.TestCase):
         class Site(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 pages = {"/": PAGE, "/frame": FRAME, "/unsaved": UNSAVED}
+                pages["/onload"] = ONLOAD
                 data = pages.get(self.path, "<title>Other</title>").encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -189,6 +193,17 @@ class DialogTests(unittest.TestCase):
         self.browser("click", selector="#late")
         reply = self.browser("wait", text="late true", dialog="accept")
         self.assertTrue(reply["satisfied"], reply)
+
+    def test_a_dialog_of_the_page_firefox_starts_with_is_dismissed(self):
+        # It can open before there is a connection to report it.
+        first, self.session = self.session, core.create()["session"]
+        try:
+            reply = self.browser("start", url=f"{self.url}/onload")
+            wait_for(lambda: self.browser("text")["title"] == "got false", timeout=10)
+            self.assertFalse(reply["dialogs"][0]["accepted"], reply)
+        finally:
+            core.destroy(self.session)
+            self.session = first
 
     def test_an_error_and_a_batch_say_it_too(self):
         self.browser("click", selector="#late")

@@ -294,7 +294,9 @@ therefore deleted nothing. Read the text, then repeat the action with `dialog: "
 only, and not for a dialog that was already open before it, except with `wait` and the
 other actions that send no input. "Leave this page?" (`beforeunload`) is always accepted, since the action asked
 to leave, and listed. A dialog that opens between two actions stays open until the next one,
-so it can also be answered by coordinates. On your own Firefox only dialogs in the agent's tabs, or
+so it can also be answered by coordinates. `start` always dismisses; for a dialog that was open
+before Firefox was connected, as one of the page it starts with can be, `type` and `text` say
+`unknown`. Load such a page with `open` to read or accept it. On your own Firefox only dialogs in the agent's tabs, or
 in one it is acting in, are answered.
 
 A page has **settled** when it has finished loading and, for 0.5 s, has started or

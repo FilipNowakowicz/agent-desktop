@@ -1883,9 +1883,9 @@ class Worker:
         if self.info["mode"] == "host":
             url = person_firefox_bridge(self.env)
             if url:
-                bridge = browser.Browser(url)
+                bridge = browser.Browser(url, own_tabs=set())
                 self.browser = (bridge, lambda: None if bridge.alive() else 1)
-                self.agent_tabs = bridge.own_tabs = set()
+                self.agent_tabs = bridge.own_tabs
                 return True
             return False
         for app, process in self.apps.items():

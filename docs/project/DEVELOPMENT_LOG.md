@@ -5,6 +5,16 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A dialog that opens before the connection
+
+Leaving dialogs open for the bridge to answer (below) relies on Firefox's events, which tell only
+of dialogs that open later. The page that `start` launches Firefox with often opens its dialog
+first: it then stayed open, unreported, and the page never finished loading. The bridge now
+subscribes to these events first and dismisses what is already open. Not on a person's Firefox,
+where such a dialog may be theirs.
+
+Validation: a new test in `tests/test_browser_dialogs.py`. Full suite: see the pull request.
+
 ## 2026-12-27 — A takeover that cannot start ends nothing
 
 With `client-takeover`, a client without a graphical desktop (over SSH, in a container that

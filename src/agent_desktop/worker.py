@@ -2202,6 +2202,8 @@ class Worker:
                     bridge.keys(where, value, select_all=True)
                 else:
                     option = request.get("value")
+                    if described.get("tag") != "select":
+                        raise ValueError(f"select needs a <select>: {described}")
                     mutation_started = True
                     chosen = bridge.call(
                         "(e, o) => { const m = [...e.options].find((x) => "
@@ -2213,6 +2215,7 @@ class Worker:
                         where,
                     )
                     if browser.remote_value(chosen) is None:
+                        mutation_started = False  # the script changed nothing
                         raise ValueError(f"No option {option!r}: {described}")
                 result = {"element": described, "delivered": True, "context": context}
                 if where != context:

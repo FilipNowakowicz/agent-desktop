@@ -18,6 +18,8 @@ version may change commands, tool arguments or replies.
 - **Changed:** a `screenshot` step with a region waits only for that region to be still.
 - **Changed:** clearer refusals for an unknown window id, and for input sent without a token
   after the person used the computer.
+- **Fixed:** `desktop_browser` `select` reported an option that does not exist, and an element
+  that is no `<select>`, as uncertain input. Both are now plain refusals: nothing changed.
 
 ## 0.2.3 - 2026-12-23
 

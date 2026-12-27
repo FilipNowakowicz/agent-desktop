@@ -13,6 +13,8 @@ version may change commands, tool arguments or replies.
 - **Fixed:** a virtual machine in a viewer got typed shifted characters without their Shift
   (`:` as `;`), and shortcuts from a Hyprland host with another layout as other keys
   (`ctrl+c` as Tab on Dvorak). `type` now warns about characters a US keyboard lacks there.
+- **Fixed:** `download` could return another file, also under the name in `to_file`, when an
+  earlier download that had run out of time finished before the new one began.
 - **Changed:** a `wait` or `expect` that can never work, such as `seconds` above 30, is
   refused before a run's first step, not when its turn comes.
 - **Security:** `desktop_browser` replies showed some credentials that they hide elsewhere: in

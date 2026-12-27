@@ -592,15 +592,50 @@ class Browser:
 
     def download_event(self, message):
         params = message.get("params", {})
-        self.downloads[params.get("navigation")] = {
+        navigation = params.get("navigation")
+        key = navigation or params.get("url")  # a blob has no navigation
+        began = message["method"] == DOWNLOAD_EVENTS[0]
+        self.downloads[key] = {
             "status": params.get("status", "running"),
             "file": params.get("filepath"),
+            "navigation": navigation,
+            # None if it began before forget_downloads: an earlier request's.
+            "context": params.get("context")
+            if began
+            else self.downloads.get(key, {}).get("context"),
         }
 
-    def forget_downloads(self):
-        """Before a new download: only what comes from here on matters to it."""
+    def forget_downloads(self, context):
+        """Before a new download in this tab: only what comes from here on
+        matters to it."""
+        tree = self.command("browsingContext.getTree", {"maxDepth": 0})["contexts"]
+        self.other_tabs = {c["context"] for c in tree} - {context}
         self.documents.clear()
         self.downloads.clear()
+
+    def download_of(self, navigation):
+        """The download that a navigation became or, if it loaded a page, the
+        first one begun since outside the other tabs: a script, a refresh or a
+        frame of that page often starts it."""
+        if navigation in self.downloads:
+            return self.downloads[navigation]
+        begun = [d for d in self.downloads.values() if d["context"] is not None]
+        if not begun:
+            return None
+        tabs = {}
+        queue = [
+            (c, c["context"])
+            for c in self.command("browsingContext.getTree", {})["contexts"]
+        ]
+        while queue:
+            node, tab = queue.pop()
+            tabs[node["context"]] = tab
+            queue += [(child, tab) for child in node.get("children") or ()]
+        for download in begun:
+            where = download["context"]
+            if tabs.get(where, where) not in self.other_tabs:
+                return download
+        return None
 
     def alive(self):
         try:
@@ -621,10 +656,8 @@ class Browser:
 
         With `interrupt`, the wait checks it every 0.1 s and raises Interrupted
         when it returns true. The command has then been sent and may still run.
-        Network and download events that arrive meanwhile are recorded; others
-        are dropped.
-        Network events that arrive meanwhile are recorded and dialogs answered;
-        other events are dropped.
+        Network and download events that arrive meanwhile are recorded and dialogs
+        answered; other events are dropped.
         """
         target = params.get("context") or params.get("target", {}).get("context")
         deadline = time.monotonic() + timeout

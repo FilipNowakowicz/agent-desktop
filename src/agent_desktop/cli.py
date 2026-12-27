@@ -264,6 +264,11 @@ def main():
     bridge.add_argument("--seconds", type=float, help="wait: pause first (up to 30)")
     bridge.add_argument("--within", help="text of the row, item or form holding it")
     bridge.add_argument("--frame", help="only this frame: top or a name from find")
+    bridge.add_argument(
+        "--dialog",
+        choices=("accept", "dismiss"),
+        help="answer to a page's alert, confirm or prompt (default: dismiss)",
+    )
     bridge.add_argument("--steps", type=json.loads, help="JSON list of actions")
     bridge.add_argument(
         "--source",

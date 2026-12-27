@@ -286,6 +286,17 @@ session. Then:
 | `download` | fetch `url` with the browser's login and wait for the file, or save the PDF the tab shows (no `url`); see below |
 | `save` | write the page's text, or one element's, to `to_file` (up to 8 MiB) and return only its size and digest |
 
+A page's `alert()`, `confirm()` or `prompt()` is dismissed, as Cancel or Escape would, and
+the reply lists it in `dialogs` with its `type`, `text` and whether it was `accepted`; after
+an error the message names it. A delivered click on "Delete" with a dismissed `confirm` has
+therefore deleted nothing. Read the text, then repeat the action with `dialog: "accept"`
+(CLI `--dialog accept`); with `click`, `value` answers a `prompt`. It counts for that action
+only, and not for a dialog that was already open before it, except with `wait` and the
+other actions that send no input. "Leave this page?" (`beforeunload`) is always accepted, since the action asked
+to leave, and listed. A dialog that opens between two actions stays open until the next one,
+so it can also be answered by coordinates. On your own Firefox only dialogs in the agent's tabs, or
+in one it is acting in, are answered.
+
 A page has **settled** when it has finished loading and, for 0.5 s, has started or
 finished no request and has none open (followed through BiDi network events for
 its tab; a request open longer than 5 s, such as a long poll, is ignored) and its

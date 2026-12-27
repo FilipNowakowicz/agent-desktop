@@ -5,6 +5,9 @@ version may change commands, tool arguments or replies.
 
 ## Unreleased
 
+- **Changed:** `desktop_browser` reports a page's `alert`, `confirm`, `prompt` and "leave this
+  page?" dialogs in `dialogs`. Firefox dismissed them silently before, so a click on "Delete"
+  looked delivered and did nothing. `dialog="accept"` accepts them for one action.
 - **Added:** `AGENT_DESKTOP_HOST_APPROVAL=client-takeover`, for a client whose own prompt
   says that allowing ends another agent's session: no notification follows then either.
 - **Added:** events of a host session carry `client_pids`, `reason`, `expires_at`,

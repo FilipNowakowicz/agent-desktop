@@ -618,7 +618,10 @@ def bounded_result(result):
     return {
         **{
             k: result[k]
-            for k in ("delivered", "uncertain", "observation", "context", "satisfied")
+            for k in (
+                *("delivered", "uncertain", "observation", "context", "satisfied"),
+                *("dialogs", "dialogs_omitted"),
+            )
             if k in result
         },
         **{

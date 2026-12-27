@@ -663,6 +663,7 @@ def desktop_browser(
     to_command: list[str] | None = None,
     reveal: int | None = None,
     overwrite: bool = False,
+    dialog: str | None = None,
 ) -> dict:
     """Use Firefox in a private session through its DOM, without screenshots.
 
@@ -693,6 +694,8 @@ def desktop_browser(
     and the element's value afterwards (never a password's). A click on a
     checkbox, radio or switch, or on its label, also returns toggle (before,
     after, changed): changed false means it was delivered and did nothing.
+    A page's alert, confirm or prompt is dismissed and listed in dialogs;
+    dialog="accept" accepts it (value answers a prompt that a click opens).
     tab picks a tab by
     index from "tabs"; context picks its stable context id instead (not both).
     Later calls stay on that context even if tabs reorder. If it closes, actions
@@ -781,6 +784,7 @@ def desktop_browser(
         "to_command": to_command,
         "reveal": reveal,
         "overwrite": overwrite or None,
+        "dialog": dialog,
     }
     return call(
         session,

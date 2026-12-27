@@ -93,6 +93,7 @@ def fake_worker(home, on_navigate, url="https://site.test/course"):
 
     bridge = mock.Mock()
     bridge.documents = {}
+    bridge.download_events = False  # as in an older Firefox
     bridge.target.return_value = "context"
     bridge.call.side_effect = call
     bridge.command.side_effect = command
@@ -290,6 +291,22 @@ class DownloadTests(unittest.TestCase):
         for thread in worker.threads:
             thread.join()
 
+    def test_an_earlier_download_that_ends_meanwhile_is_not_this_one(self):
+        def late(folder, page):
+            time.sleep(2.5)  # its answer comes after the first file is complete
+            like_firefox("second.pdf")(folder, page)
+
+        first = like_firefox("first.pdf", chunks=4, delay=0.5)
+        runs = iter((first, late))
+        worker = fake_worker(self.home, lambda *a: next(runs)(*a))
+        with self.assertRaisesRegex(ValueError, "Still downloading"):
+            self.download(worker, timeout=1)
+        receipt = self.download(worker, to_file="~/wanted.pdf")
+        self.assertEqual(receipt["name"], "second.pdf")
+        self.assertTrue((self.home / "Downloads/first.pdf").exists())
+        for thread in worker.threads:
+            thread.join()
+
     def test_host_sessions_and_bad_arguments_are_refused(self):
         worker = fake_worker(self.home, like_firefox("x.pdf"))
         for request, message in (
@@ -358,6 +375,19 @@ class Files(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(BODY) * 2))
             http.server.BaseHTTPRequestHandler.end_headers(self)
             self.wfile.write(b" " * len(BODY) * 2)
+        elif self.path.startswith("/slow-"):
+            # /slow-NAME-WAIT-SPREAD: seconds before the answer and during it.
+            name, wait, spread = self.path[6:].split("-")
+            time.sleep(float(wait))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(name) * 1000))
+            http.server.BaseHTTPRequestHandler.end_headers(self)
+            for _ in range(10):
+                self.wfile.write(name.encode() * 100)
+                self.wfile.flush()
+                time.sleep(float(spread) / 10)
         elif self.path.startswith("/raw-"):
             self.raw(*self.path[1:].split("-")[1:])
         elif self.path.startswith("/blob.html"):
@@ -473,6 +503,25 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         self.assertEqual(self.browser("text", selector="p")["text"], "Hello")
         with self.assertRaisesRegex(core.DesktopError, "opened a page instead"):
             self.browser("download", url=f"{self.base}/page.html?x=1", timeout=20)
+
+    def test_other_downloads_that_end_meanwhile_are_not_this_one(self):
+        self.browser("start", url=f"{self.base}/page.html")
+        self.assertTrue(self.browser("wait", text="Hello", timeout=30)["satisfied"])
+        with self.assertRaisesRegex(core.DesktopError, "Still downloading"):
+            self.browser("download", url=f"{self.base}/slow-first.bin-0-4", timeout=1)
+        # Its answer comes after the first file is complete.
+        receipt = self.browser(
+            "download", url=f"{self.base}/slow-second.bin-6-0", to_file="wanted.bin"
+        )
+        self.assertEqual(receipt["name"], "second.bin", receipt)
+        self.assertEqual(Path(receipt["file"]).read_bytes(), b"second.bin" * 1000)
+        self.assertNotIn("completeness", receipt)
+        # One that had not even begun when the next was asked for.
+        with self.assertRaisesRegex(core.DesktopError, "No download started"):
+            self.browser("download", url=f"{self.base}/slow-third.bin-4-1", timeout=1)
+        receipt = self.browser("download", url=f"{self.base}/slow-fourth.bin-1-6")
+        self.assertEqual(receipt["name"], "fourth.bin", receipt)
+        self.assertNotIn("completeness", receipt)
 
     def test_a_cut_off_transfer_is_told_apart_where_it_can_be(self):
         self.browser("start", url=f"{self.base}/page.html")

@@ -5,6 +5,19 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A download is matched to its own request
+
+`download` took the first new complete file in `~/Downloads`. When an earlier one had timed
+out and "continues in the background", it could end first and was returned for the next URL.
+Firefox 162 sends `browsingContext.downloadWillBegin` and `downloadEnd` with the navigation id
+that `browsingContext.navigate` returned, and the end names the file. `download` follows
+these. Without them (an older Firefox) it leaves out files that were arriving at the start. The
+response that `completeness` is checked against is also looked up by navigation now, since the
+earlier transfer's response replaced the new one's.
+
+Validation: `tests/test_download.py`, with a real Firefox on the build worker and a fake
+one without the events. Full suite: see the pull request.
+
 ## 2026-12-26 — One command runs the desktop suite
 
 Sessions kept writing their own `nix shell` line and wrapper for the desktop suite, and

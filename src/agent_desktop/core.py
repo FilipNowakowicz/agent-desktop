@@ -1154,6 +1154,8 @@ def request_host(reason, minutes=15, wait=50, client_approved=False):
         }
     if client_approved and (not running or client_approved == "takeover"):
         if running:
+            # Not for a session that this process could not start.
+            parent_wayland("host", host_runtime_dir())
             destroy(running)
         return {
             **create("host", _host_minutes=minutes, _host_reason=reason.strip()),

@@ -5,6 +5,14 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A takeover that cannot start ends nothing
+
+With `client-takeover`, a client without a graphical desktop (over SSH, in a container that
+shares the state folder) ended the running host session and then failed to start its own. The
+display is now checked first, as it already was before asking with a notification.
+
+Validation: a new test in `tests/test_host_request.py`. Full suite: see the pull request.
+
 ## 2026-12-27 — A refused client does not hold the lease
 
 The worker renews the holder's lease at the end of every request that names it, also of one

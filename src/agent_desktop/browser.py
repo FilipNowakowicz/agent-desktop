@@ -395,6 +395,11 @@ SETTLE_EVENTS = [
     "network.responseCompleted",
     "network.fetchError",
 ]
+# Which download belongs to which navigation. Older versions of Firefox lack these.
+DOWNLOAD_EVENTS = [
+    "browsingContext.downloadWillBegin",
+    "browsingContext.downloadEnd",
+]
 SANDBOX = "agent-desktop-settle"
 LONG_REQUEST = 5
 # Installs an observer on the first call in each document, then reports whether
@@ -447,8 +452,10 @@ class Browser:
             # last network event, in wall-clock seconds from the events' timestamps.
             self.requests = {}
             self.network_at = {}
-            # Each context's last completed navigation response, for download.
+            # Completed navigation responses, by navigation and the last one of
+            # each context, and downloads by navigation, for download.
             self.documents = {}
+            self.downloads = {}
             try:
                 self.command("session.new", {"capabilities": {}})
                 break
@@ -472,6 +479,11 @@ class Browser:
             self.command("session.subscribe", {"events": SETTLE_EVENTS})
         except BrowserError:
             pass  # without events, settling follows the DOM alone
+        try:
+            self.command("session.subscribe", {"events": DOWNLOAD_EVENTS})
+            self.download_events = True
+        except BrowserError:
+            self.download_events = False
         self.context = None
         self.frame_names = {}
 
@@ -487,7 +499,20 @@ class Browser:
             self.requests.pop(request, None)
             if params.get("navigation") is not None and "response" in params:
                 self.documents[context] = params["response"]
+                self.documents[params["navigation"]] = params["response"]
         self.network_at[context] = max(self.network_at.get(context, 0), at)
+
+    def download_event(self, message):
+        params = message.get("params", {})
+        self.downloads[params.get("navigation")] = {
+            "status": params.get("status", "running"),
+            "file": params.get("filepath"),
+        }
+
+    def forget_downloads(self):
+        """Before a new download: only what comes from here on matters to it."""
+        self.documents.clear()
+        self.downloads.clear()
 
     def alive(self):
         try:
@@ -508,7 +533,8 @@ class Browser:
 
         With `interrupt`, the wait checks it every 0.1 s and raises Interrupted
         when it returns true. The command has then been sent and may still run.
-        Network events that arrive meanwhile are recorded; others are dropped.
+        Network and download events that arrive meanwhile are recorded; others
+        are dropped.
         """
         deadline = time.monotonic() + timeout
         if getattr(self, "deadline", None) is not None:
@@ -534,6 +560,8 @@ class Browser:
             if message.get("id") != ident:
                 if str(message.get("method", "")).startswith("network."):
                     self.network_event(message)
+                elif message.get("method") in DOWNLOAD_EVENTS:
+                    self.download_event(message)
                 continue  # an event
             if message.get("type") == "error":
                 raise BrowserError(

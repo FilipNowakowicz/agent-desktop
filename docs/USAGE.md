@@ -497,7 +497,11 @@ when it starts with a known credential prefix (`tskey-`, `ghp_`, `gho_`, `ghu_`,
 the text holds a `PRIVATE KEY` block, or when a part of it between `-`, `_`, `.`
 or `~` is at least 20 characters long, switches between letters and digits at
 least 3 times and has at least 3.5 bits of entropy per character, as random
-base62 or base64 does. Words, camel-case names, CSS classes and selectors,
+base62 or base64 does. In `NAME=value` only the value is hidden, and in a URL the part
+from a known prefix on, or the secret path of a Slack or Discord webhook. An item's `href`
+keeps random ids, since links hold them often: there only these known forms and the values
+of parameters named like a credential (`token`, `api_key`, `signature`, `code`) are hidden. A
+one-time link with its token in the path is therefore not recognised; click it instead of reading it. Words, camel-case names, CSS classes and selectors,
 relative paths, version strings and dates are kept. Pure hexadecimal (commit
 ids, checksums, digests), UUIDs and absolute paths (a `/nix/store` hash) are
 kept on purpose, since pages show them far more often than secrets and agents

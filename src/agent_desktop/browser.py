@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from websockets.sync.client import connect
 
-from .secret_text import hide, hide_fields, shorten
+from .secret_text import hide, hide_fields, hide_url, shorten
 
 # Text found by `find` is bounded so a page cannot flood the reply. The page
 # returns more (READ) than an item keeps, so a secret the cut would split is
@@ -65,7 +65,7 @@ FRAME_LIST = """() => [...document.querySelectorAll("iframe,frame")].map((f) => 
 # Runs in the page: elements matching a CSS selector or a visible text, label,
 # placeholder or value. With pick, the one match itself (or null); otherwise
 # up to MAX_ITEMS described as JSON, without password values. Browser.find
-# then hides text, labels and values that look like credentials.
+# then hides text, labels, values and links that look like credentials.
 FIND = """
 (selector, text, exact, pick, within) => {
   const visible = (e) => {
@@ -141,7 +141,8 @@ FIND = """
   const describe = (e) => {
     const d = {tag: e.tagName.toLowerCase()};
     for (const k of ["id", "name", "type", "role", "href"]) {
-      const v = e.getAttribute(k); if (v) d[k] = v.slice(0, 200);
+      const v = e.getAttribute(k);
+      if (v) d[k] = v.slice(0, k === "href" ? READ : 200);
     }
     const classes = [...e.classList].slice(0, 4).join(" ");
     if (classes) d.class = classes.slice(0, 120);
@@ -781,6 +782,7 @@ class Browser:
             hide_fields(item, ("text", "label"), 120)
             hide_fields(item, ("value",), 200)
             hide_fields(item, ("options",))
+            hide_fields(item, ("href",), 200, hide_url)
         found = {"count": count, "items": items}
         if unread:
             found["frames_unread"] = unread

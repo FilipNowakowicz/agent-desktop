@@ -5,6 +5,16 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — Credentials in settings and links are hidden too
+
+The hiding in `find` and `wait` replies looked for a known prefix only at the start of a run of
+token characters, so `GITLAB_TOKEN=glpat-...` was shown, as was anything after `https:`, since
+the run then starts with `/`. `href` was never checked. Links keep random ids that are
+not named like a credential: hiding every Drive id would make `href` useless.
+
+Validation: tables of credentials and ordinary text and links in `tests/test_secret_text.py`.
+Full suite: see the pull request.
+
 ## 2026-12-26 — One command runs the desktop suite
 
 Sessions kept writing their own `nix shell` line and wrapper for the desktop suite, and

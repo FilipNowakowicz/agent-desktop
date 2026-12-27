@@ -15,6 +15,8 @@ version may change commands, tool arguments or replies.
   (`ctrl+c` as Tab on Dvorak). `type` now warns about characters a US keyboard lacks there.
 - **Changed:** a `wait` or `expect` that can never work, such as `seconds` above 30, is
   refused before a run's first step, not when its turn comes.
+- **Security:** `desktop_browser` replies showed some credentials that they hide elsewhere: in
+  `NAME=value` text, in the path of a URL and in the `href` of `find` items.
 - **Changed:** a `screenshot` step with a region waits only for that region to be still.
 - **Changed:** clearer refusals for an unknown window id, and for input sent without a token
   after the person used the computer.

@@ -6,12 +6,17 @@ A dialog that shows a new API token would otherwise put the token in the reply.
 This is a heuristic for values shown once (API keys, access tokens, private
 keys), not a guarantee: `send` remains the route for any secret.
 
-A run of token characters is hidden when it
+A run of token characters, or the value in a NAME=value run, is hidden when it
 - starts with a known credential prefix (KNOWN), or
 - has a separator-free part of at least RANDOM_LENGTH characters that mixes
   letters and digits at least RANDOM_SWITCHES times and has a Shannon entropy
   of at least RANDOM_ENTROPY bits per character, the way random base62/base64
   does and words, paths, version strings and CSS class names do not.
+In a path or URL, the rest from a part with a known prefix, or from the secret
+part of a Slack or Discord webhook, is hidden.
+
+Links (hide_url) are for following, and many hold random ids, so there only the
+known forms and the values of parameters named like a credential are hidden.
 
 Pure hexadecimal parts, UUIDs and absolute paths are shown: commit ids, checksums, digests and
 resource ids are what pages show most, and agents need to read them. A secret
@@ -44,6 +49,22 @@ KNOWN = re.compile(
       | eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}    # JSON Web Token
     )"""
 )
+# Webhook URLs, whose path is the credential.
+WEBHOOK = re.compile(
+    r"//hooks\.slack\.com/(?:services|workflows|triggers)/(?=.{20})"
+    r"|//(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/(?=.{20})"
+)
+# NAME=value, but not base64 padding.
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.\-]*=(?=[^=])")
+# Words and numbers after a known prefix: sk-learn-contrib-2026, not a key.
+SLUG = re.compile(r"[a-z]+(?:[-_](?:[A-Z]?[a-z]+|[0-9]+))+/?")
+PARAMETER = re.compile(r"([?&#;])([^=&#;?\s]+)=([^&#;\s]+)")
+SECRET_PARAMETER = re.compile(
+    r"(?i)(?!.*(?:page|next|cursor|continu|sync))"  # a token for the next page
+    r"(?:.*(?:token|secret|signature|password|passwd|api[-_]?key|access[-_]?key|jwt)"
+    r"|key|sig|code|auth|session|sid|ticket|pwd)"
+)
+SECRET_PARAMETER_LENGTH = 16
 # Characters a generated token is written with; anything else ends a run.
 RUN = re.compile(r"[A-Za-z0-9+/=_\-.~]+")
 SEPARATORS = re.compile(r"[-_.~]")
@@ -58,6 +79,11 @@ RANDOM_ENTROPY = 3.5
 
 def marker(length):
     return f"<hidden: looks like a secret, {length} chars; use send>"
+
+
+def link_marker(length):
+    """For a link: send moves an element's text, not its address."""
+    return f"<hidden: looks like a secret, {length} chars>"
 
 
 def entropy(value):
@@ -87,6 +113,45 @@ def looks_secret(token):
     return any(random_part(part) for part in SEPARATORS.split(token))
 
 
+def known_inside(token):
+    """Where in a path or URL a known credential starts, or None."""
+    webhook = WEBHOOK.search(token)
+    if webhook:
+        return webhook.end()
+    for slash in re.finditer("/", token):
+        at = slash.end()
+        if KNOWN.match(token, at) and not SLUG.fullmatch(token[at:].split("/")[0]):
+            return at
+    return None
+
+
+def hide_url(url):
+    """A link with its credentials replaced by a marker, and whether any was."""
+    if not isinstance(url, str) or not url:
+        return url, False
+    hidden = False
+
+    def parameter(match):
+        nonlocal hidden
+        before, name, value = match.groups()
+        named = SECRET_PARAMETER.fullmatch(name) and not SLUG.fullmatch(value)
+        if not KNOWN.match(value) and not (
+            named and len(value) >= SECRET_PARAMETER_LENGTH
+        ):
+            return match.group()
+        hidden = True
+        return f"{before}{name}={link_marker(len(value))}"
+
+    # The path first: a marker in the query must not be read as part of it.
+    end = re.search(r"[?#]|$", url).start()
+    path, rest = url[:end], url[end:]
+    at = known_inside(path)
+    if at is not None:
+        hidden = True
+        path = path[:at] + link_marker(len(path) - at)
+    return path + PARAMETER.sub(parameter, rest), hidden
+
+
 def hide(text):
     """The text with secret-looking runs replaced by a marker, and whether any was."""
     if not isinstance(text, str) or not text:
@@ -100,10 +165,15 @@ def hide(text):
         token = match.group()
         # A sentence's full stop or a trailing "=" pad is part of the run.
         core = token.rstrip(".")
-        if not looks_secret(core):
-            return token
+        name = ASSIGNMENT.match(core)
+        start = name.end() if name and not looks_secret(name.group()[:-1]) else 0
+        if not looks_secret(core[start:]):
+            inside = known_inside(core[start:])
+            if inside is None:
+                return token
+            start += inside
         hidden = True
-        return marker(len(core)) + token[len(core) :]
+        return core[:start] + marker(len(core) - start) + token[len(core) :]
 
     return RUN.sub(replace, text), hidden
 
@@ -127,7 +197,7 @@ def shorten(text, limit):
     return cut(text, limit - 1).rstrip() + " …"
 
 
-def hide_fields(item, fields, limit=None):
+def hide_fields(item, fields, limit=None, hide=hide):
     """Hide secret-looking text in item's fields in place.
 
     Names of changed fields are listed under "hidden". With limit, each field

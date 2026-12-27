@@ -508,10 +508,10 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         self.browser("start", url=f"{self.base}/page.html")
         self.assertTrue(self.browser("wait", text="Hello", timeout=30)["satisfied"])
         with self.assertRaisesRegex(core.DesktopError, "Still downloading"):
-            self.browser("download", url=f"{self.base}/slow-first.bin-0-4", timeout=1)
+            self.browser("download", url=f"{self.base}/slow-first.bin-0-9", timeout=4)
         # Its answer comes after the first file is complete.
         receipt = self.browser(
-            "download", url=f"{self.base}/slow-second.bin-6-0", to_file="wanted.bin"
+            "download", url=f"{self.base}/slow-second.bin-9-0", to_file="wanted.bin"
         )
         self.assertEqual(receipt["name"], "second.bin", receipt)
         self.assertEqual(Path(receipt["file"]).read_bytes(), b"second.bin" * 1000)

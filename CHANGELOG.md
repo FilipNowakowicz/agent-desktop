@@ -13,9 +13,16 @@ version may change commands, tool arguments or replies.
 - **Fixed:** a virtual machine in a viewer got typed shifted characters without their Shift
   (`:` as `;`), and shortcuts from a Hyprland host with another layout as other keys
   (`ctrl+c` as Tab on Dvorak). `type` now warns about characters a US keyboard lacks there.
+- **Fixed:** `download` could return another file, also under the name in `to_file`, when an
+  earlier download that had run out of time finished before the new one began.
 - **Changed:** a `wait` or `expect` that can never work, such as `seconds` above 30, is
   refused before a run's first step, not when its turn comes.
+- **Security:** `desktop_browser` replies showed some credentials that they hide elsewhere: in
+  `NAME=value` text, in the path of a URL and in the `href` of `find` items.
 - **Changed:** a `screenshot` step with a region waits only for that region to be still.
+- **Fixed:** when two sessions were started on one profile at the same moment, the refused one
+  was recorded as its last session. The in-use message then named it, and after a crash of the
+  other one its applications could be left running on the profile.
 - **Changed:** clearer refusals for an unknown window id, and for input sent without a token
   after the person used the computer.
 - **Fixed:** `desktop_browser` `select` reported an option that does not exist, and an element

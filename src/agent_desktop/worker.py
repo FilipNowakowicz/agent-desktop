@@ -2585,8 +2585,10 @@ class Worker:
         """Download a URL with the browser's login and return a receipt.
 
         Firefox saves into the session's ~/Downloads, writing NAME.part and
-        renaming it when the transfer ends. The download is the one new file
-        there without a .part beside it, once its size is stable. A PDF that
+        renaming it when the transfer ends. Its events name the file that this
+        navigation became; an older Firefox has no such events, and there the
+        download is the one new file without a .part beside it, once its size is
+        stable, other than those already on their way before. A PDF that
         Firefox shows in its own viewer instead is saved from the viewer's copy
         of the original bytes (browser_pdf); without a url, the PDF the tab
         shows now is saved, which covers PDFs from a form post or a blob. Any
@@ -2649,17 +2651,24 @@ class Worker:
             return found
 
         before = entries()
+        # Still arriving from an earlier download: never this one's.
+        others = {n for n, v in before.items() if n.endswith(".part") or v[0] == 0} | {
+            n.removesuffix(".part") for n in before if n.endswith(".part")
+        }
+        navigation = None
         page = self.page_state(bridge, context).get("url")
         # The page's realm: a PDF viewer only counts once a new document has
         # replaced it, never the one showing before the navigation.
         old_realm = self.pdf_viewer(bridge, context, realm=True)
-        bridge.documents.pop(context, None)
+        bridge.forget_downloads()
         try:
-            bridge.command(
+            sent = bridge.command(
                 "browsingContext.navigate",
                 {"context": context, "url": url, "wait": "none"},
                 timeout=30,
             )
+            if bridge.download_events:
+                navigation = sent.get("navigation")
         except browser.BrowserError as error:
             # A navigation that becomes a download can be reported as aborted.
             if "abort" not in str(error).lower():
@@ -2680,7 +2689,7 @@ class Worker:
                         "before starting it again.",
                     }
                 time.sleep(0.05)
-            now = entries()
+            now = {n: v for n, v in entries().items() if n not in others}
             partial = {n: v for n, v in now.items() if n.endswith(".part")}
             new = {
                 n: v
@@ -2691,13 +2700,30 @@ class Worker:
             }
             settled = {n: v for n, v in new.items() if last.get(n) == v[0]}
             last = {n: v[0] for n, v in new.items()}
+            if navigation:
+                try:
+                    bridge.command("session.status", {}, timeout=5)  # reads events
+                except (browser.BrowserError, TimeoutError):
+                    pass
+                own = bridge.downloads.get(navigation)
+                settled = {}
+                if own is None:
+                    new, partial = {}, {}  # another download's
+                elif own["status"] == "complete" and own["file"]:
+                    path = Path(own["file"])
+                    break
+                elif own["status"] == "canceled":
+                    raise ValueError(
+                        "Firefox reported the download as failed or cancelled; "
+                        "nothing was saved"
+                    )
             if settled and len(settled) == len(new) and not partial:
                 if len(settled) > 1:
                     raise ValueError(
                         f"{len(settled)} downloads finished at once "
                         f"({', '.join(sorted(settled))}); start one at a time"
                     )
-                name = next(iter(settled))
+                path = folder / next(iter(settled))
                 break
             elapsed = time.monotonic() - started
             if not new and not partial:
@@ -2735,7 +2761,7 @@ class Worker:
                         "Do not start it again"
                     )
                 raise ValueError(f"No download started within {timeout:g} s")
-        path = folder / name
+        name = path.name
         digest = hashlib.sha256()
         with open(path, "rb") as file:
             for block in iter(lambda: file.read(1 << 20), b""):
@@ -2746,7 +2772,7 @@ class Worker:
         except (browser.BrowserError, TimeoutError):
             pass
         try:
-            unknown = completeness(bridge.documents.get(context), size)
+            unknown = completeness(bridge.documents.get(navigation or context), size)
         except CutOff as error:
             raise ValueError(
                 f"{error}. The partial file is {path}"
@@ -5523,6 +5549,11 @@ def take_profile_lock(root):
     except BlockingIOError:
         lock.close()
         return None  # the worker reports the profile as in use
+    # Only the session that holds the profile is its last one: recovery and the
+    # in-use refusal look here for whose applications may be running on it.
+    (Path(info["home"]).parent / "last-session.json").write_text(
+        json.dumps({"session": info["id"]}) + "\n"
+    )
     return lock
 
 

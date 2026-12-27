@@ -202,6 +202,19 @@ class HostTests(unittest.TestCase):
         with self.assertRaisesRegex(core.DesktopError, "has ended"):
             core.request(host, "windows")
 
+    def test_a_refused_client_does_not_prolong_the_lease(self):
+        host = self.approved()
+        core.request(host, "lease", "agent-1", seconds=1)
+        # Another client names the holder: neither a refusal nor a status counts.
+        with mock.patch.dict(core.HOST_KEYS, clear=True):
+            until = time.monotonic() + 1.5
+            while time.monotonic() < until:
+                with self.assertRaisesRegex(core.DesktopError, "HostNotApproved"):
+                    core.request(host, "windows", "agent-1")
+                core.request(host, "status", "agent-1")
+                time.sleep(0.1)
+        core.request(host, "lease", "agent-2")
+
     def test_a_busy_session_still_counts_as_running(self):
         host = self.approved()
         worker = core.manifest(host)["worker_pid"]

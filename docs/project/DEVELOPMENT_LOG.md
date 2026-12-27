@@ -5,6 +5,14 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A missing option is a refusal
+
+`select` counted as begun before its script had looked for the option, so a wrong value came back
+as "input may have run" and stopped a batch as uncertain. The script changes nothing in that
+case, and the reply now says so.
+
+Validation: `tests/test_browser.py` and `tests/test_delivery.py`. Full suite: see the pull request.
+
 ## 2026-12-27 — A refused session is not a profile's last one
 
 `create` wrote `last-session.json` before its supervisor had the profile's lock, so of two

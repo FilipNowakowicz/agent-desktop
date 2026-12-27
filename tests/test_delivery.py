@@ -279,6 +279,16 @@ class DeliveryTests(unittest.TestCase):
                 self.assertEqual(result["error"], str(error))
                 bridge.click.assert_called_once()
 
+    def test_a_select_that_cannot_work_is_a_refusal(self):
+        for tag, reason in (("select", "No option 'XXL'"), ("input", "needs a <sel")):
+            with self.subTest(tag=tag):
+                worker, bridge = self.worker()
+                bridge.element.return_value = ({}, {"tag": tag}, "context")
+                bridge.call.side_effect = None
+                bridge.call.return_value = {"type": "null"}
+                with self.assertRaisesRegex(ValueError, reason):
+                    worker.browser_request({"action": "select", "value": "XXL"})
+
     def test_browser_validation_error_before_click_remains_known(self):
         worker, bridge = self.worker()
         bridge.element.side_effect = ValueError("target missing")

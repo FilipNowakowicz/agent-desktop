@@ -5520,6 +5520,11 @@ def take_profile_lock(root):
     except BlockingIOError:
         lock.close()
         return None  # the worker reports the profile as in use
+    # Only the session that holds the profile is its last one: recovery and the
+    # in-use refusal look here for whose applications may be running on it.
+    (Path(info["home"]).parent / "last-session.json").write_text(
+        json.dumps({"session": info["id"]}) + "\n"
+    )
     return lock
 
 

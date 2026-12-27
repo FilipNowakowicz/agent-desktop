@@ -5,6 +5,15 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A refused session is not a profile's last one
+
+`create` wrote `last-session.json` before its supervisor had the profile's lock, so of two
+sessions started together the refused one could overwrite the other's record. The
+in-use message and the recovery of an abandoned session both read it. The guardian now writes it,
+once it holds the lock.
+
+Validation: a new test in `tests/test_profiles.py`. Full suite: see the pull request.
+
 ## 2026-12-26 — One command runs the desktop suite
 
 Sessions kept writing their own `nix shell` line and wrapper for the desktop suite, and

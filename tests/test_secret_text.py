@@ -12,7 +12,15 @@ from pathlib import Path
 from unittest import mock
 
 from agent_desktop import browser
-from agent_desktop.secret_text import cut, hide, hide_fields, looks_secret, marker
+from agent_desktop.secret_text import (
+    cut,
+    hide,
+    hide_fields,
+    hide_url,
+    link_marker,
+    looks_secret,
+    marker,
+)
 from agent_desktop.worker import Worker
 
 FAKE_TAILSCALE = (
@@ -76,12 +84,83 @@ ORDINARY = [
     "Request 123e4567-e89b-12d3-a456-426614174000 failed",
     "operation-1732060000000-6273a4b2c1d0e-9f8e7d6c-5b4a3c2d",
     "0xDEADBEEFDEADBEEFDEADBEEFDEADBEEF",
+    # Settings, paths and links without a credential.
+    "PATH=/nix/store/0c6x7l5v9fake2fake3fake4fake5fake-firefox-133.0/bin",
+    "commit=3f786850e387550fdab836ed7e6dc881de23001b LOG_LEVEL=debug a=b",
+    "https://github.example/tools/sk-learn-contrib-tutorial-2026/issues",
+    "https://docs.example.test/document/d/1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT/edit",
+    "https://hooks.slack.com/services/ is where webhooks go",
     # Words that start like a prefix.
     "sk-learn task-runner-2026 risk-assessment",
 ]
 
 
+SLACK_PATH = "T0FAKE000/B0FAKE000/" + "FAKEfake0123FAKEfake0123"
+
+LINKS = [
+    # (before the secret, the secret, after it)
+    ("/reset?token=", "ghp_" + "FAKE0000000000000000000000000000fake", "&lang=en"),
+    ("https://a.test/in?accessToken=", "3f786850e387550fdab836ed7e6dc881", ""),
+    ("https://a.test/cb#access_token=", "FAKEfakeFAKEfake0123", "&state=x"),
+    ("https://a.test/file?X-Amz-Signature=", "3f786850e387550fdab836ed", ""),
+    ("https://a.test/raw/", "glpat-" + "FAKEfake0123456789ab", "?a=1"),
+    ("https://a.test/?q=", "npm_" + "FAKE0000000000000000000000000000fake", ""),
+    ("https://hooks.slack.com/services/", SLACK_PATH, ""),
+    (
+        "https://discord.com/api/webhooks/123456789012345678/",
+        "FAKEfake0123_FAKEfake0123-FAKEfake0123",
+        "",
+    ),
+]
+
+ORDINARY_LINKS = [
+    "/settings/tokens",
+    "#section-2",
+    "mailto:someone@example.test",
+    "https://docs.example.test/document/d/1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT/edit",
+    "https://example.test/open?id=1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT",
+    "https://example.test/list?pageToken=1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT",
+    "https://example.test/watch?v=dQw4w9WgXcQ&key=short",
+    "https://example.test/articles?key=how-to-rotate-your-keys",
+    "https://example.test/zip?code=12345",
+    "https://example.test/commit/3f786850e387550fdab836ed7e6dc881de23001b",
+    "https://example.test/tools/sk-learn-contrib-tutorial-2026",
+    "https://example.test/static/main.4f3a9c1b2d.js?v=1.2.3",
+]
+
+
 class DetectorTests(unittest.TestCase):
+    def test_credentials_in_settings_are_hidden(self):
+        for secret in SECRETS:
+            with self.subTest(secret=secret):
+                text, hidden = hide(f"export MY_TOKEN={secret}")
+                self.assertTrue(hidden)
+                self.assertEqual(text, f"export MY_TOKEN={marker(len(secret))}")
+
+    def test_credentials_in_links_are_hidden(self):
+        for before, secret, after in LINKS:
+            with self.subTest(before=before):
+                self.assertEqual(
+                    hide_url(before + secret + after),
+                    (before + link_marker(len(secret)) + after, True),
+                )
+
+    def test_ordinary_links_are_kept(self):
+        for link in ORDINARY_LINKS:
+            with self.subTest(link=link):
+                self.assertEqual(hide_url(link), (link, False))
+
+    def test_a_webhook_or_known_prefix_in_a_url_is_hidden_in_text(self):
+        for before, secret in (
+            ("https://hooks.slack.com/services/", SLACK_PATH),
+            ("https://a.test/x/", "ghp_" + "FAKE0000000000000000000000000000fake"),
+        ):
+            with self.subTest(before=before):
+                self.assertEqual(
+                    hide(f"Post to {before}{secret}."),
+                    (f"Post to {before}{marker(len(secret))}.", True),
+                )
+
     def test_credentials_are_hidden(self):
         for secret in SECRETS:
             with self.subTest(secret=secret):
@@ -167,6 +246,7 @@ class BrowserReplyTests(unittest.TestCase):
                 {"tag": "code", "text": FAKE_TAILSCALE},
                 {"tag": "input", "label": "Key", "value": FAKE_TAILSCALE},
                 {"tag": "button", "text": "Copy"},
+                {"tag": "a", "text": "Sign in", "href": f"/in?t={FAKE_TAILSCALE}"},
             ]
         )
         found = bridge.find("context", selector="[role=dialog] code")
@@ -174,6 +254,8 @@ class BrowserReplyTests(unittest.TestCase):
         self.assertEqual(found["items"][0]["hidden"], ["text"])
         self.assertEqual(found["items"][1]["hidden"], ["value"])
         self.assertNotIn("hidden", found["items"][2])
+        self.assertEqual(found["items"][3]["hidden"], ["href"])
+        self.assertTrue(found["items"][3]["href"].startswith("/in?t=<hidden: "))
 
     def test_ambiguity_message_lists_hidden_text(self):
         items = [{"tag": "code", "text": FAKE_TAILSCALE}, {"tag": "code", "text": "x"}]

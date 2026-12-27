@@ -247,6 +247,14 @@ class SecondClientTests(FakeDesktop):
         self.assertEqual(again["session"], reply["session"])
         self.destroy.assert_called_once_with(first)
 
+    def test_a_client_without_a_desktop_ends_nothing(self):
+        first = self.runs("aaaaaaaaaaaa", {})
+        os.environ.pop("WAYLAND_DISPLAY")
+        with self.assertRaises(core.DesktopError):
+            core.request_host("Report", 5, wait=0, client_approved="takeover")
+        self.assertEqual(self.running, first)
+        self.create.assert_not_called()
+
     def test_an_answer_covers_only_the_session_it_named(self):
         for before in (None, "aaaaaaaaaaaa"):
             with self.subTest(before=before):

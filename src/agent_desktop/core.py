@@ -784,10 +784,6 @@ def create(
     from .worker import write_private
 
     write_private(root / "session.json", json.dumps(info, indent=2) + "\n")
-    if home:
-        (home.parent / "last-session.json").write_text(
-            json.dumps({"session": session}) + "\n"
-        )
     env = os.environ.copy()
     env["AGENT_DESKTOP_SESSION_TOKEN"] = info["token"]
     env.pop(HOST_KEY, None)  # applications in a session are not the approved client

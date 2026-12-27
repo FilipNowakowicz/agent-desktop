@@ -20,6 +20,9 @@ version may change commands, tool arguments or replies.
 - **Security:** `desktop_browser` replies showed some credentials that they hide elsewhere: in
   `NAME=value` text, in the path of a URL and in the `href` of `find` items.
 - **Changed:** a `screenshot` step with a region waits only for that region to be still.
+- **Fixed:** when two sessions were started on one profile at the same moment, the refused one
+  was recorded as its last session. The in-use message then named it, and after a crash of the
+  other one its applications could be left running on the profile.
 - **Changed:** clearer refusals for an unknown window id, and for input sent without a token
   after the person used the computer.
 

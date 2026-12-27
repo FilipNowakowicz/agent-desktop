@@ -5,6 +5,20 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A page may start the download itself
+
+Matching a download to its own navigation (below) lost the files that a page starts: a script,
+a refresh or a frame ("your download will begin shortly") has a navigation of its own. The
+request then ended as "opened a page instead", with the file in `~/Downloads`. If the
+navigation loads a page, the first download begun since counts, unless it is another tab's. The
+length is compared with the response of that download's own navigation; a blob has none.
+
+A redirect's length was checked again and is not a problem: Firefox reports the final response
+of a navigation after the redirect's, and before the download ends.
+
+Validation: two new tests in `tests/test_download.py`, one with a real Firefox. Full suite: see
+the pull request.
+
 ## 2026-12-27 — Page dialogs are reported, and accepted when asked
 
 Firefox answers a page's dialogs itself unless the BiDi session says otherwise: a click on a

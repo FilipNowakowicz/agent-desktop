@@ -430,7 +430,8 @@ fails, the error names the complete file in `~/Downloads`. The URL is not repeat
 since download links often carry a signed query.
 
 Firefox says which file belongs to the request, so another download that ends meanwhile
-is not taken for it. A Firefox without these events is watched through `~/Downloads`
+is not taken for it. If the URL loads a page that starts the download itself (a script, a
+refresh or a frame), that file is the one. A Firefox without these events is watched through `~/Downloads`
 instead: files already arriving there are left out, but start downloads one at a time.
 If the URL loads a page instead (a login redirect, or another type Firefox shows itself), `download` says
 so and nothing is saved. If fewer bytes arrive than the server announced, `download`

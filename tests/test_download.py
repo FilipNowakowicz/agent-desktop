@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 from agent_desktop import core
-from agent_desktop.browser import Interrupted
+from agent_desktop.browser import Browser, Interrupted
 from agent_desktop.worker import (
     CutOff,
     HumanControl,
@@ -161,6 +161,39 @@ class CompletenessTests(unittest.TestCase):
         chunked = response("http/1.1", Transfer_Encoding="chunked")
         self.assertIsNone(completeness(chunked, 100))
         self.assertIsNone(completeness(response("h2"), 100))
+
+
+class DownloadEventTests(unittest.TestCase):
+    def test_only_a_download_begun_since_and_not_in_another_tab_is_taken(self):
+        frame = {"context": "frame", "children": []}
+        tree = [
+            {"context": "tab", "children": [frame]},
+            {"context": "other", "children": [{**frame, "context": "its frame"}]},
+        ]
+        bridge = Browser.__new__(Browser)
+        bridge.documents, bridge.downloads = {}, {}
+        bridge.command = lambda method, params: {"contexts": tree}
+
+        def event(name, context, navigation, **params):
+            bridge.download_event(
+                {
+                    "method": f"browsingContext.{name}",
+                    "params": {"context": context, "navigation": navigation, **params},
+                }
+            )
+
+        event("downloadWillBegin", "tab", "earlier")
+        bridge.forget_downloads("tab")
+        done = {"status": "complete", "filepath": "/x"}
+        event("downloadEnd", "tab", "earlier", **done)
+        event("downloadWillBegin", "other", "theirs")
+        event("downloadWillBegin", "its frame", "theirs too")
+        self.assertIsNone(bridge.download_of("asked"))
+        event("downloadWillBegin", "frame", "started")
+        event("downloadEnd", "frame", "started", **done)
+        self.assertEqual(bridge.download_of("asked")["navigation"], "started")
+        event("downloadWillBegin", "tab", "asked")
+        self.assertEqual(bridge.download_of("asked")["navigation"], "asked")
 
 
 class DownloadTests(unittest.TestCase):
@@ -353,6 +386,16 @@ fetch("/doc.pdf").then(r => r.blob()).then(b => {
   document.getElementById("state").textContent = "ready";
 });
 </script>"""
+# Pages that start the download themselves, as "your download will begin shortly".
+STARTERS = {
+    "script": b"<script>setTimeout(() => location = '/notes.bin', 500)</script>",
+    "refresh": b"<meta http-equiv=refresh content='1;url=/notes.bin'>",
+    "frame": b"<iframe src=/notes.bin></iframe>",
+    # A blob is not requested: the page's own length says nothing about it.
+    "blob": b"<a download=notes.bin></a><script>const a = "
+    b"document.querySelector('a'); a.href = URL.createObjectURL(new Blob(['notes']));"
+    b"setTimeout(() => a.click(), 500)</script>" + b" " * 1000,
+}
 FORM_PAGE = b"""<title>Report</title><form method=post action=/report>
 <input name=month value=11><button>Make report</button></form>"""
 
@@ -390,6 +433,8 @@ class Files(http.server.SimpleHTTPRequestHandler):
                 time.sleep(float(spread) / 10)
         elif self.path.startswith("/raw-"):
             self.raw(*self.path[1:].split("-")[1:])
+        elif self.path.startswith("/start-"):
+            self.reply(b"<title>Wait</title>" + STARTERS[self.path[7:]], "text/html")
         elif self.path.startswith("/blob.html"):
             self.reply(BLOB_PAGE, "text/html")
         elif self.path.startswith("/form.html"):
@@ -516,6 +561,18 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         self.assertEqual(receipt["name"], "second.bin", receipt)
         self.assertEqual(Path(receipt["file"]).read_bytes(), b"second.bin" * 1000)
         self.assertNotIn("completeness", receipt)
+
+    def test_a_page_that_starts_the_download_itself(self):
+        self.browser("start", url=f"{self.base}/page.html")
+        self.assertTrue(self.browser("wait", text="Hello", timeout=30)["satisfied"])
+        for way in STARTERS:
+            with self.subTest(way):
+                receipt = self.browser(
+                    "download", url=f"{self.base}/start-{way}", to_file=f"{way}.bin"
+                )
+                body = b"notes" if way == "blob" else BODY
+                self.assertEqual(Path(receipt["file"]).read_bytes(), body)
+                self.assertEqual("completeness" in receipt, way == "blob", receipt)
 
     def test_a_cut_off_transfer_is_told_apart_where_it_can_be(self):
         self.browser("start", url=f"{self.base}/page.html")

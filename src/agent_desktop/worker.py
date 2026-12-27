@@ -2611,10 +2611,10 @@ class Worker:
 
         Firefox saves into the session's ~/Downloads, writing NAME.part and
         renaming it when the transfer ends. Its events name the file that this
-        navigation became; an older Firefox has no such events, and there the
-        download is the one new file without a .part beside it, once its size is
-        stable, other than those already on their way before. A PDF that
-        Firefox shows in its own viewer instead is saved from the viewer's copy
+        navigation became, or that the page it loaded started; an older Firefox
+        has no such events, and there the download is the one new file without a
+        .part beside it, once its size is stable, other than those already on
+        their way before. A PDF that Firefox shows in its own viewer instead is saved from the viewer's copy
         of the original bytes (browser_pdf); without a url, the PDF the tab
         shows now is saved, which covers PDFs from a form post or a blob. Any
         other page (a login redirect) is reported as such. The reply names the
@@ -2685,7 +2685,7 @@ class Worker:
         # The page's realm: a PDF viewer only counts once a new document has
         # replaced it, never the one showing before the navigation.
         old_realm = self.pdf_viewer(bridge, context, realm=True)
-        bridge.forget_downloads()
+        bridge.forget_downloads(context)
         try:
             sent = bridge.command(
                 "browsingContext.navigate",
@@ -2698,7 +2698,7 @@ class Worker:
             # A navigation that becomes a download can be reported as aborted.
             if "abort" not in str(error).lower():
                 raise ValueError(f"The download did not start: {error}") from None
-        last = {}
+        last, source = {}, context  # source: whose response tells the file's length
         while True:
             look = time.monotonic() + 0.25
             while time.monotonic() < look:
@@ -2728,14 +2728,14 @@ class Worker:
             if navigation:
                 try:
                     bridge.command("session.status", {}, timeout=5)  # reads events
+                    own = bridge.download_of(navigation)
                 except (browser.BrowserError, TimeoutError):
-                    pass
-                own = bridge.downloads.get(navigation)
+                    own = bridge.downloads.get(navigation)
                 settled = {}
                 if own is None:
                     new, partial = {}, {}  # another download's
                 elif own["status"] == "complete" and own["file"]:
-                    path = Path(own["file"])
+                    path, source = Path(own["file"]), own["navigation"]
                     break
                 elif own["status"] == "canceled":
                     raise ValueError(
@@ -2797,7 +2797,7 @@ class Worker:
         except (browser.BrowserError, TimeoutError):
             pass
         try:
-            unknown = completeness(bridge.documents.get(navigation or context), size)
+            unknown = completeness(bridge.documents.get(source), size)
         except CutOff as error:
             raise ValueError(
                 f"{error}. The partial file is {path}"

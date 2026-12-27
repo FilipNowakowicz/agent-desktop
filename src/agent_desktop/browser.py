@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from websockets.sync.client import connect
 
-from .secret_text import hide, hide_fields, shorten
+from .secret_text import hide, hide_fields, hide_url, shorten
 
 # Text found by `find` is bounded so a page cannot flood the reply. The page
 # returns more (READ) than an item keeps, so a secret the cut would split is
@@ -65,7 +65,7 @@ FRAME_LIST = """() => [...document.querySelectorAll("iframe,frame")].map((f) => 
 # Runs in the page: elements matching a CSS selector or a visible text, label,
 # placeholder or value. With pick, the one match itself (or null); otherwise
 # up to MAX_ITEMS described as JSON, without password values. Browser.find
-# then hides text, labels and values that look like credentials.
+# then hides text, labels, values and links that look like credentials.
 FIND = """
 (selector, text, exact, pick, within) => {
   const visible = (e) => {
@@ -141,7 +141,8 @@ FIND = """
   const describe = (e) => {
     const d = {tag: e.tagName.toLowerCase()};
     for (const k of ["id", "name", "type", "role", "href"]) {
-      const v = e.getAttribute(k); if (v) d[k] = v.slice(0, 200);
+      const v = e.getAttribute(k);
+      if (v) d[k] = v.slice(0, k === "href" ? READ : 200);
     }
     const classes = [...e.classList].slice(0, 4).join(" ");
     if (classes) d.class = classes.slice(0, 120);
@@ -395,6 +396,11 @@ SETTLE_EVENTS = [
     "network.responseCompleted",
     "network.fetchError",
 ]
+# Which download belongs to which navigation. Older versions of Firefox lack these.
+DOWNLOAD_EVENTS = [
+    "browsingContext.downloadWillBegin",
+    "browsingContext.downloadEnd",
+]
 SANDBOX = "agent-desktop-settle"
 LONG_REQUEST = 5
 # Installs an observer on the first call in each document, then reports whether
@@ -462,8 +468,10 @@ class Browser:
             # last network event, in wall-clock seconds from the events' timestamps.
             self.requests = {}
             self.network_at = {}
-            # Each context's last completed navigation response, for download.
+            # Completed navigation responses, by navigation and the last one of
+            # each context, and downloads by navigation, for download.
             self.documents = {}
+            self.downloads = {}
             self.dialogs = []  # answered and not yet reported
             self.dialogs_omitted = 0
             self.left_open = set()
@@ -491,6 +499,11 @@ class Browser:
             self.command("session.subscribe", {"events": SETTLE_EVENTS})
         except BrowserError:
             pass  # without events, settling follows the DOM alone
+        try:
+            self.command("session.subscribe", {"events": DOWNLOAD_EVENTS})
+            self.download_events = True
+        except BrowserError:
+            self.download_events = False
         # Not optional: an unanswered dialog blocks its tab.
         self.command("session.subscribe", {"events": PROMPT_EVENTS})
         self.context = None
@@ -574,7 +587,20 @@ class Browser:
             self.requests.pop(request, None)
             if params.get("navigation") is not None and "response" in params:
                 self.documents[context] = params["response"]
+                self.documents[params["navigation"]] = params["response"]
         self.network_at[context] = max(self.network_at.get(context, 0), at)
+
+    def download_event(self, message):
+        params = message.get("params", {})
+        self.downloads[params.get("navigation")] = {
+            "status": params.get("status", "running"),
+            "file": params.get("filepath"),
+        }
+
+    def forget_downloads(self):
+        """Before a new download: only what comes from here on matters to it."""
+        self.documents.clear()
+        self.downloads.clear()
 
     def alive(self):
         try:
@@ -595,6 +621,8 @@ class Browser:
 
         With `interrupt`, the wait checks it every 0.1 s and raises Interrupted
         when it returns true. The command has then been sent and may still run.
+        Network and download events that arrive meanwhile are recorded; others
+        are dropped.
         Network events that arrive meanwhile are recorded and dialogs answered;
         other events are dropped.
         """
@@ -628,6 +656,8 @@ class Browser:
             if message.get("id") != ident:
                 if str(message.get("method", "")).startswith("network."):
                     self.network_event(message)
+                elif message.get("method") in DOWNLOAD_EVENTS:
+                    self.download_event(message)
                 elif message.get("method") in PROMPT_EVENTS:
                     self.prompt_event(message)
                 continue  # an event
@@ -879,6 +909,7 @@ class Browser:
             hide_fields(item, ("text", "label"), 120)
             hide_fields(item, ("value",), 200)
             hide_fields(item, ("options",))
+            hide_fields(item, ("href",), 200, hide_url)
         found = {"count": count, "items": items}
         if unread:
             found["frames_unread"] = unread

@@ -18,6 +18,46 @@ dialogs in the person's own tabs are left to them; before, the bridge answered t
 Validation: `tests/test_browser_dialogs.py` with a real Firefox on the build worker. Full suite:
 see the pull request.
 
+## 2026-12-27 — A missing option is a refusal
+
+`select` counted as begun before its script had looked for the option, so a wrong value came back
+as "input may have run" and stopped a batch as uncertain. The script changes nothing in that
+case, and the reply now says so.
+
+Validation: `tests/test_browser.py` and `tests/test_delivery.py`. Full suite: see the pull request.
+
+## 2026-12-27 — A refused session is not a profile's last one
+
+`create` wrote `last-session.json` before its supervisor had the profile's lock, so of two
+sessions started together the refused one could overwrite the other's record. The
+in-use message and the recovery of an abandoned session both read it. The guardian now writes it,
+once it holds the lock.
+
+Validation: a new test in `tests/test_profiles.py`. Full suite: see the pull request.
+
+## 2026-12-27 — A download is matched to its own request
+
+`download` took the first new complete file in `~/Downloads`. When an earlier one had timed
+out and "continues in the background", it could end first and was returned for the next URL.
+Firefox 162 sends `browsingContext.downloadWillBegin` and `downloadEnd` with the navigation id
+that `browsingContext.navigate` returned, and the end names the file. `download` follows
+these. Without them (an older Firefox) it leaves out files that were arriving at the start. The
+response that `completeness` is checked against is also looked up by navigation now, since the
+earlier transfer's response replaced the new one's.
+
+Validation: `tests/test_download.py`, with a real Firefox on the build worker and a fake
+one without the events. Full suite: see the pull request.
+
+## 2026-12-27 — Credentials in settings and links are hidden too
+
+The hiding in `find` and `wait` replies looked for a known prefix only at the start of a run of
+token characters, so `GITLAB_TOKEN=glpat-...` was shown, as was anything after `https:`, since
+the run then starts with `/`. `href` was never checked. Links keep random ids that are
+not named like a credential: hiding every Drive id would make `href` useless.
+
+Validation: tables of credentials and ordinary text and links in `tests/test_secret_text.py`.
+Full suite: see the pull request.
+
 ## 2026-12-26 — One command runs the desktop suite
 
 Sessions kept writing their own `nix shell` line and wrapper for the desktop suite, and
@@ -162,6 +202,7 @@ function.
 
 Validation: a new test in `tests/test_wait.py` fails on the old code. Full suite: see the
 pull request.
+
 ## 2026-12-23 — Copied cookies expire on time between Firefox versions
 
 `cookies.sqlite` holds expiry in milliseconds from schema 17 on and in seconds before it.
@@ -182,6 +223,7 @@ Validation: new tests in `tests/test_profiles.py` (all four combinations) and
 databases that headless Firefox 140 ESR (seconds, schema 15), 153 ESR and 162 (both
 milliseconds, schema 17) wrote. No import was opened in an older Firefox. Full suite: see
 the pull request.
+
 ## 2026-12-23 — A clock set back does not extend a host session
 
 A host session ended by the wall clock only. With the clock set back an hour, the agent
@@ -200,6 +242,7 @@ Validation: `tests/test_clock.py` with a fake clock; three of its tests fail on 
 code. `tests/test_host.py` runs a session on a private stand-in screen, approved by a
 process whose clock is an hour ahead. No real clock was changed. Full suite: see the
 pull request.
+
 ## 2026-12-23 — `download` no longer calls a cut-off file complete
 
 Seen with real Firefox 153 ESR and 162 and a server that closes the connection after
@@ -223,6 +266,7 @@ then says that no download started.
 
 Validation: new tests in `tests/test_download.py`, with and without a real Firefox, fail
 on the old code. Full suite: see the pull request.
+
 ## 2026-12-23 — An invalid key name is not written down
 
 A key name that is no key, such as a password sent to `desktop_key` by mistake, was quoted
@@ -257,6 +301,7 @@ Validation: three tests in `tests/test_release_profiles.py` fail on the old code
 real session on a full 3 MB tmpfs: it failed before; now control returns and it stays
 ready. Other writes on a full disk (screenshots, a launch) still fail with an error. Full
 suite: see the pull request.
+
 ## 2026-12-23 — A person takes control during a download
 
 `take` waited behind `download` until the transfer ended, up to 10 minutes, while the
@@ -271,6 +316,7 @@ then nothing is saved.
 Validation: a new test in `tests/test_takeover_long_steps.py` with real Firefox. Take was
 acknowledged after 6.32 s on the old code (the whole transfer) and 0.13 s now. The PDF case
 has a test without a desktop only. Full suite: see the pull request.
+
 ## 2026-12-23 — `to_file` keeps an existing file until the new one is whole
 
 Four ways to lose a file, all reproduced:
@@ -290,6 +336,7 @@ can write to, and gives the file a new inode.
 Validation: four new tests in `tests/test_download.py` and `tests/test_send_cookies.py`
 fail on the old code. The full disk was first seen on a 64 KB tmpfs; the tests use a file
 size limit. Full suite: see the pull request.
+
 ## 2026-12-23 — Changing a profile first stops an abandoned session
 
 When both supervisors of a session are killed, its applications keep running and the
@@ -305,6 +352,7 @@ nothing.
 Validation: a new test in `tests/test_profiles.py` kills both supervisors of a session
 whose application keeps writing to the profile; all three cases fail on the old code.
 Full suite: see the pull request.
+
 ## 2026-12-23 — A long request does not cost its client the lease
 
 The lease was renewed when a request arrived, not when it ended. A request longer than the

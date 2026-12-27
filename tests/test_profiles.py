@@ -1043,6 +1043,17 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual((len(results), len(running)), (3, 1), results)
         self.assertEqual(core.request(running[0], "status")["status"], "ready")
 
+    def test_a_session_refused_a_busy_profile_is_not_its_last_one(self):
+        session = self.create("busy")
+        # As when both looked before either had locked the profile.
+        with mock.patch.object(core, "profile_in_use", return_value=False):
+            with self.assertRaisesRegex(core.DesktopError, "in use by another"):
+                core.create(profile="busy")
+        with self.assertRaisesRegex(core.DesktopError, f"in use by session {session}"):
+            core.create(profile="busy")
+        state = core.profile_state(core.profile_path("busy"))
+        self.assertEqual(state, {"session": session, "status": "ready"})
+
     def test_changing_a_profile_first_stops_an_abandoned_session(self):
         source = self.root / "person"
         source.mkdir()

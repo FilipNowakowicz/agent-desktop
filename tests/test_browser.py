@@ -179,6 +179,14 @@ class BrowserTests(unittest.TestCase):
         secret = self.browser("fill", selector="#secret", value="hunter2")
         self.assertNotIn("value", secret["now"])
         self.assertNotIn("value", secret["element"])
+        # Refused before anything changes, so never reported as uncertain.
+        for selector, value, reason in (
+            ("#size", "XXL", "No option 'XXL'"),
+            ("#fullname", "L", "select needs a <select>"),
+        ):
+            with self.assertRaisesRegex(core.DesktopError, reason) as refused:
+                self.browser("select", selector=selector, value=value)
+            self.assertNotIsInstance(refused.exception, core.DeliveryUnknown)
         self.browser("select", selector="#size", value="L")
         self.assertTrue(self.browser("click", selector="#terms")["now"]["checked"])
         # Ambiguous and disabled targets are refused; nothing is clicked.

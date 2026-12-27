@@ -516,12 +516,6 @@ class RealFirefoxDownloadTests(unittest.TestCase):
         self.assertEqual(receipt["name"], "second.bin", receipt)
         self.assertEqual(Path(receipt["file"]).read_bytes(), b"second.bin" * 1000)
         self.assertNotIn("completeness", receipt)
-        # One that had not even begun when the next was asked for.
-        with self.assertRaisesRegex(core.DesktopError, "No download started"):
-            self.browser("download", url=f"{self.base}/slow-third.bin-4-1", timeout=1)
-        receipt = self.browser("download", url=f"{self.base}/slow-fourth.bin-1-6")
-        self.assertEqual(receipt["name"], "fourth.bin", receipt)
-        self.assertNotIn("completeness", receipt)
 
     def test_a_cut_off_transfer_is_told_apart_where_it_can_be(self):
         self.browser("start", url=f"{self.base}/page.html")

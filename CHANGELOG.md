@@ -29,6 +29,8 @@ version may change commands, tool arguments or replies.
   other one its applications could be left running on the profile.
 - **Changed:** clearer refusals for an unknown window id, and for input sent without a token
   after the person used the computer.
+- **Fixed:** on a host session, refused requests from a client that was not approved prolonged
+  the controller lease of the one they named.
 - **Fixed:** `desktop_browser` `select` reported an option that does not exist, and an element
   that is no `<select>`, as uncertain input. Both are now plain refusals: nothing changed.
 

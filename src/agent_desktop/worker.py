@@ -3579,16 +3579,23 @@ class Worker:
         if self.lease and controller == self.lease["holder"]:
             self.lease["expires"] = time.monotonic() + self.lease["seconds"]
 
+    def approved(self, key):
+        """Whether this is a client the session is for: on a host session, the one
+        with the key of the person's approval; anyone on a private one."""
+        if self.info["mode"] != "host":
+            return True
+        expected = self.info.get("host_key_sha256") or ""
+        given = key if isinstance(key, str) else ""
+        given = hashlib.sha256(given.encode(errors="surrogateescape")).hexdigest()
+        return hmac.compare_digest(given, expected)
+
     def check_host_key(self, key):
         """Refuse a client the person did not approve for this host session.
 
         Reads too: a screenshot shows the person's whole screen. `destroy` never
         gets here, so `host stop` always works.
         """
-        expected = self.info.get("host_key_sha256") or ""
-        given = key if isinstance(key, str) else ""
-        given = hashlib.sha256(given.encode(errors="surrogateescape")).hexdigest()
-        if not hmac.compare_digest(given, expected):
+        if not self.approved(key):
             raise HostNotApproved(
                 "The person approved this host session for another client (or for "
                 "this one before it restarted); nothing was sent. Request their "
@@ -4166,7 +4173,8 @@ class Worker:
                 )
         # destroy, take, release and viewer_start stay available to everyone:
         # they are lifecycle and person controls, never agent input.
-        self.check_lease(operation, controller)
+        if self.approved(request.get("host_key")):
+            self.check_lease(operation, controller)
         if operation == "status":
             return {
                 "session": self.info["id"],
@@ -4911,7 +4919,9 @@ class Worker:
                         reply = {"ok": True, "result": result}
                     except Exception as error:
                         reply = self.error_reply(error)
-                    if isinstance(request, dict):
+                    if isinstance(request, dict) and self.approved(
+                        request.get("host_key")
+                    ):
                         self.renew_lease(request.get("controller"))
                     self.trace_finish(trace, reply)
                     trace = None

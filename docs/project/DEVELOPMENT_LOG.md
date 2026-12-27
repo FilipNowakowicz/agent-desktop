@@ -5,6 +5,19 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — A refused client does not hold the lease
+
+The worker renews the holder's lease at the end of every request that names it, also of one
+that the host key check had refused; `status`, which needs no key, did so too. Both now count
+only with the approved client's key.
+
+Recovery was checked for a similar slip: it cannot stop a session that is still starting. The
+supervisor has the profile's lock before the profile names its session, and recovery runs only
+after that lock was found free. For the moment between the two there is the 30 s grace, longer
+than the 20 s a start may take.
+
+Validation: a new test in `tests/test_host.py`. Full suite: see the pull request.
+
 ## 2026-12-27 — A page may start the download itself
 
 Matching a download to its own navigation (below) lost the files that a page starts: a script,

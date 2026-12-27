@@ -418,6 +418,15 @@ DOM_QUIET = """() => {
 }"""
 
 
+# alert(), confirm(), prompt() and "leave this page?". Firefox leaves them open for
+# Browser.prompt_event to answer; it would otherwise dismiss them without a word.
+PROMPT_EVENTS = [
+    "browsingContext.userPromptOpened",
+    "browsingContext.userPromptClosed",
+]
+PROMPTS_KEPT = {"alwaysMatch": {"unhandledPromptBehavior": {"default": "ignore"}}}
+MAX_DIALOGS = 5  # reported in one reply; a page can open them in a loop
+
 # Firefox allows one BiDi session. After a dropped connection it keeps the old
 # one until it notices the socket closed, which a busy Firefox can take seconds to do.
 SESSION_HELD = "Maximum number of active sessions"
@@ -429,6 +438,12 @@ class SessionHeld(BrowserError):
 
 class Browser:
     """One BiDi session with a Firefox instance."""
+
+    accept, prompt_text = False, None  # how the current action answers a dialog
+    # Tabs whose dialogs are answered: all, or on the person's Firefox the
+    # agent's own (a set) and the one it is acting in.
+    own_tabs = acting = None
+    left_open = ()  # tabs with a dialog that is the person's to answer
 
     def __init__(self, url, timeout=10, held_wait=10):
         deadline = time.monotonic() + held_wait
@@ -449,8 +464,12 @@ class Browser:
             self.network_at = {}
             # Each context's last completed navigation response, for download.
             self.documents = {}
+            self.dialogs = []  # answered and not yet reported
+            self.dialogs_omitted = 0
+            self.left_open = set()
+            self.frame_tabs = {}  # frame context -> its tab
             try:
-                self.command("session.new", {"capabilities": {}})
+                self.command("session.new", {"capabilities": PROMPTS_KEPT})
                 break
             except BrowserError as error:
                 self.socket.close()
@@ -472,8 +491,72 @@ class Browser:
             self.command("session.subscribe", {"events": SETTLE_EVENTS})
         except BrowserError:
             pass  # without events, settling follows the DOM alone
+        # Not optional: an unanswered dialog blocks its tab.
+        self.command("session.subscribe", {"events": PROMPT_EVENTS})
         self.context = None
         self.frame_names = {}
+
+    def answer_with(self, accept, text=None):
+        """Accept the dialogs this action opens (text answers a prompt). Any that
+        was open already is dismissed first: it asked about something else."""
+        if accept:
+            self.command("session.status", {})
+        self.accept, self.prompt_text = accept, text
+
+    def prompt_event(self, message):
+        """Answer a dialog as it opens, and keep what the reply says about it."""
+        params = message.get("params", {})
+        context, kind = params.get("context"), params.get("type")
+        tab = self.frame_tabs.get(context, context)
+        if message["method"] == PROMPT_EVENTS[1]:
+            self.left_open.discard(tab)
+            for dialog in reversed(self.dialogs):
+                if dialog["context"] == context:
+                    # The person, or a click by coordinates, may have been first.
+                    dialog["accepted"] = params.get("accepted") is True
+                    break
+            return
+        if not (self.own_tabs is None or tab in self.own_tabs or tab == self.acting):
+            self.left_open.add(tab)
+            return
+        # Leaving a page was asked for; staying would block every way out of it.
+        accept = self.accept or kind == "beforeunload"
+        answer = {"context": context, "accept": accept}
+        if accept and kind == "prompt" and self.prompt_text is not None:
+            answer["userText"] = self.prompt_text
+        self.next_id += 1
+        # Its reply is skipped like any other that command() does not wait for.
+        self.socket.send(
+            json.dumps(
+                {
+                    "id": self.next_id,
+                    "method": "browsingContext.handleUserPrompt",
+                    "params": answer,
+                }
+            )
+        )
+        if len(self.dialogs) >= MAX_DIALOGS:
+            self.dialogs_omitted += 1
+            return
+        text = shorten(hide(params.get("message") or "")[0], 200)
+        self.dialogs.append(
+            {"type": kind, "text": text, "accepted": accept, "context": context}
+        )
+
+    def take_dialogs(self):
+        """What a reply says about the dialogs answered since the last one."""
+        if not self.dialogs:
+            return {}
+        shown = {
+            "dialogs": [
+                {k: v for k, v in dialog.items() if k != "context"}
+                for dialog in self.dialogs
+            ]
+        }
+        if self.dialogs_omitted:
+            shown["dialogs_omitted"] = self.dialogs_omitted
+        self.dialogs, self.dialogs_omitted = [], 0
+        return shown
 
     def network_event(self, message):
         params = message.get("params", {})
@@ -508,8 +591,10 @@ class Browser:
 
         With `interrupt`, the wait checks it every 0.1 s and raises Interrupted
         when it returns true. The command has then been sent and may still run.
-        Network events that arrive meanwhile are recorded; others are dropped.
+        Network events that arrive meanwhile are recorded and dialogs answered;
+        other events are dropped.
         """
+        target = params.get("context") or params.get("target", {}).get("context")
         deadline = time.monotonic() + timeout
         if getattr(self, "deadline", None) is not None:
             deadline = min(deadline, self.deadline)
@@ -519,6 +604,11 @@ class Browser:
         ident = self.next_id
         self.socket.send(json.dumps({"id": ident, "method": method, "params": params}))
         while True:
+            if self.left_open and self.frame_tabs.get(target, target) in self.left_open:
+                raise BrowserError(
+                    "A dialog is open in that tab, and it is the person's to "
+                    "answer: the page does nothing until they do"
+                )
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError(f"Firefox did not answer {method}")
@@ -534,6 +624,8 @@ class Browser:
             if message.get("id") != ident:
                 if str(message.get("method", "")).startswith("network."):
                     self.network_event(message)
+                elif message.get("method") in PROMPT_EVENTS:
+                    self.prompt_event(message)
                 continue  # an event
             if message.get("type") == "error":
                 raise BrowserError(
@@ -708,6 +800,8 @@ class Browser:
                 dropped += 1
                 return
             here = node["context"]
+            if parent is not None:
+                self.frame_tabs[here] = context
             found.append(
                 {
                     "context": here,

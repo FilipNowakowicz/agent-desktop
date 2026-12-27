@@ -5,6 +5,19 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-27 — Page dialogs are reported, and accepted when asked
+
+Firefox answers a page's dialogs itself unless the BiDi session says otherwise: a click on a
+button with `confirm()` came back as delivered, the page got "Cancel", and no reply said so.
+The session now asks Firefox to leave dialogs open (`unhandledPromptBehavior`), and the
+bridge answers them from its event loop, which runs while any command waits. The default is to
+dismiss, as decided by the maintainer; `dialog="accept"` holds for one action. `beforeunload`
+is accepted and reported: dismissing it would keep a tab on its page. On a host session
+dialogs in the person's own tabs are left to them; before, the bridge answered those too.
+
+Validation: `tests/test_browser_dialogs.py` with a real Firefox on the build worker. Full suite:
+see the pull request.
+
 ## 2026-12-26 — One command runs the desktop suite
 
 Sessions kept writing their own `nix shell` line and wrapper for the desktop suite, and

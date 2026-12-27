@@ -1076,6 +1076,7 @@ class Worker:
     nested_layout_cache = None
     control_unsaved = False  # session.json lacks the latest control state
     lease = None
+    browser = None
 
     def __init__(self, root):
         self.root = root
@@ -1884,7 +1885,7 @@ class Worker:
             if url:
                 bridge = browser.Browser(url)
                 self.browser = (bridge, lambda: None if bridge.alive() else 1)
-                self.agent_tabs = set()
+                self.agent_tabs = bridge.own_tabs = set()
                 return True
             return False
         for app, process in self.apps.items():
@@ -1933,6 +1934,17 @@ class Worker:
             "(its tabs are closed)"
         )
 
+    def browser_reply(self, request):
+        """browser_request, with the page dialogs it met in the reply or error."""
+        try:
+            result = self.browser_request(request)
+        except ValueError as error:
+            met = self.browser[0].take_dialogs() if self.browser else {}
+            if not met:
+                raise
+            raise ValueError(f"{error}. Page dialogs: {json.dumps(met)}") from None
+        return {**result, **(self.browser[0].take_dialogs() if self.browser else {})}
+
     def browser_request(self, request):
         """Read and act on pages of a private Firefox through WebDriver BiDi."""
         from websockets.exceptions import ConnectionClosed
@@ -1949,9 +1961,12 @@ class Worker:
             "within": request.get("within"),
             "frame": request.get("frame"),
         }
+        accept = request.get("dialog") == "accept"
         try:
             if action not in BROWSER_ACTIONS:
                 raise ValueError(unknown_browser_action(action))
+            if request.get("dialog") not in (None, "accept", "dismiss"):
+                raise ValueError('dialog must be "accept" or "dismiss"')
             if action == "steps":
                 return self.browser_steps(
                     request.get("steps"),
@@ -2007,6 +2022,8 @@ class Worker:
                 raise ValueError(self.no_firefox())
             bridge = self.browser[0]
             bridge.deadline = request.get("deadline")
+            if action not in ("open", "click", "fill", "select"):
+                bridge.accept = accept  # also a dialog that is open already
             if action == "tabs":
                 if request.get("tab") is not None or request.get("context") is not None:
                     bridge.target(request.get("tab"), request.get("context"))
@@ -2055,6 +2072,7 @@ class Worker:
                         "the URL itself and read it with text (for JSON, click "
                         "Raw Data first)"
                     )
+                bridge.answer_with(accept)
                 mutation_started = True
                 if request.get("new_tab"):
                     created = {"type": "tab"}
@@ -2067,6 +2085,7 @@ class Worker:
                     bridge.context = context
                     if host:
                         self.agent_tabs.add(context)
+                bridge.acting = context
                 bridge.navigate(context, url, self.interrupted)
                 return self.browser_observed(
                     {"delivered": True, "context": context},
@@ -2175,6 +2194,7 @@ class Worker:
                 element, described, where = bridge.element(context, **target)
                 if described.get("disabled"):
                     raise ValueError(f"The element is disabled: {described}")
+                bridge.acting = context
                 toggle_before = None
                 point, via_label = element, False
                 if action == "click":
@@ -2189,6 +2209,7 @@ class Worker:
                     except Exception:
                         # Optional evidence: a failed read must not stop the click.
                         toggle_before = None
+                    bridge.answer_with(accept, request.get("value"))
                     mutation_started = True
                     bridge.click(where, point)
                 elif action == "fill":
@@ -2197,11 +2218,13 @@ class Worker:
                         raise ValueError(
                             "fill needs a value of at most 2000 characters"
                         )
+                    bridge.answer_with(accept)
                     mutation_started = True
                     bridge.click(where, element)
                     bridge.keys(where, value, select_all=True)
                 else:
                     option = request.get("value")
+                    bridge.answer_with(accept)
                     mutation_started = True
                     chosen = bridge.call(
                         "(e, o) => { const m = [...e.options].find((x) => "
@@ -2286,7 +2309,9 @@ class Worker:
             raise
         finally:
             if self.browser:
-                self.browser[0].deadline = None
+                bridge = self.browser[0]
+                bridge.deadline = bridge.acting = bridge.prompt_text = None
+                bridge.accept = False
 
     def send_secret(self, request, target):
         """Move a value to a file or a command's stdin without returning it.
@@ -3010,7 +3035,7 @@ class Worker:
                     raise TimeoutError("Browser batch deadline reached before step")
                 if self.host_ended():
                     self.pause(0)
-                result = self.browser_request(
+                result = self.browser_reply(
                     {**step, "controller": controller, "deadline": deadline}
                 )
             except (ValueError, TimeoutError, HumanControl, HostEnded) as error:
@@ -4388,7 +4413,7 @@ class Worker:
                     "method": "keyboard",
                 }
         if operation == "browser":
-            return self.browser_request(request)
+            return self.browser_reply(request)
         if operation == "set":
             from . import atlas
 
@@ -5246,6 +5271,7 @@ BROWSER_STEP_KEYS = {
     *("action", "url", "selector", "text", "exact", "value", "tab", "new_tab"),
     *("gone", "timeout", "within", "seconds", "context", "source", "site"),
     *("to_file", "to_command", "reveal", "overwrite", "frame"),
+    "dialog",
 }
 BIDI_LISTENING = re.compile(r"WebDriver BiDi listening on (ws://127\.0\.0\.1:[0-9]+)")
 FIREFOX_NAMES = ("firefox", "firefox-esr", "firefox-devedition", "firefox-nightly")

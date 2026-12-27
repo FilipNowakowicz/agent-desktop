@@ -23,6 +23,7 @@ class DeliveryTests(unittest.TestCase):
         bridge.click_point.side_effect = lambda context, element: (element, False)
         bridge.find.return_value = {"count": 1, "items": []}
         bridge.notes.return_value = {}
+        bridge.take_dialogs.return_value = {}
         bridge.error_page.return_value = (None, 1.0)
         worker.browser = (bridge, lambda: None)
         worker.attach_browser = mock.Mock(return_value=True)

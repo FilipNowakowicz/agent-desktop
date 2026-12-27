@@ -11,6 +11,9 @@ universal application support. See [compatibility](COMPATIBILITY.md) and
 uv run ruff check src scripts tests benchmarks
 uv run ruff format --check src scripts tests benchmarks
 uv run python -m unittest discover -s tests -v
+# Desktop suite, one process and one line per module; name modules to run only those.
+# Logs go to artifacts/suite/. --jobs N runs several modules at a time.
+uv run scripts/desktop_suite.py
 # Optional: opens and tears down a visible test desktop.
 DESKTOP_TEST_VISIBLE=1 uv run python -m unittest discover -s tests -v
 # Repeated lifecycle cycles, optionally with busy CPU processes; every second
@@ -24,7 +27,10 @@ uv run scripts/soak.py --minutes 240 --interval 600
 ```
 
 Integration tests skip when desktop tools are missing; passing unit-only checks
-must not be described as a desktop validation.
+must not be described as a desktop validation. `scripts/desktop_suite.py` stops when
+the desktop tools are missing. With Nix installed it first adds missing tools from
+`runtime/nix`, and missing test applications from the current nixpkgs (a large first
+download). It names the applications that are still missing.
 
 GitHub Actions minutes are limited. Every PR runs only `Lint` (ruff, compile, unit
 tests with desktop tests skipped). The full desktop matrix (`Checks`: Ubuntu,

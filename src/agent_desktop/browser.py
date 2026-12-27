@@ -522,8 +522,12 @@ class Browser:
         # Leaving a page was asked for; staying would block every way out of it.
         accept = self.accept or kind == "beforeunload"
         answer = {"context": context, "accept": accept}
-        if accept and kind == "prompt" and self.prompt_text is not None:
-            answer["userText"] = self.prompt_text
+        if accept and kind == "prompt":
+            # Without a text Firefox would answer "", not what the page suggested.
+            text = self.prompt_text
+            answer["userText"] = (
+                params.get("defaultValue", "") if text is None else text
+            )
         self.next_id += 1
         # Its reply is skipped like any other that command() does not wait for.
         self.socket.send(

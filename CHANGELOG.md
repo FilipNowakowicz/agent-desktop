@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org/). Before 1.0, a minor
 version may change commands, tool arguments or replies.
 
-## Unreleased
+## 0.2.4 - 2026-12-30
 
 - **Changed:** `desktop_browser` reports a page's `alert`, `confirm`, `prompt` and "leave this
   page?" dialogs in `dialogs`. Firefox dismissed them silently before, so a click on "Delete"

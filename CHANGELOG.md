@@ -33,6 +33,8 @@ version may change commands, tool arguments or replies.
   the controller lease of the one they named.
 - **Fixed:** `desktop_browser` `select` reported an option that does not exist, and an element
   that is no `<select>`, as uncertain input. Both are now plain refusals: nothing changed.
+- **Fixed:** `scripts/build_xwayland_runtime.sh` stopped at the checksum, because GitLab now packs
+  the wlroots source differently. It downloads the published release file instead.
 
 ## 0.2.3 - 2026-12-23
 

@@ -18,10 +18,10 @@ compositor=$(command -v labwc)
 case "$(patchelf --print-needed "$compositor")" in
     *libwlroots-0.20.so*)
         abi=0.20; version=0.20.2
-        checksum=972c7ac44b17828f4702bfae7cd8347346a3fb5b2c1076cfa2c3fcedac5ec343 ;;
+        checksum=80c567d2ed4efb2cfa6b077f22c7a710d9c78ba4e185a75e8694001114af0733 ;;
     *libwlroots-0.19.so*)
         abi=0.19; version=0.19.3
-        checksum=a6ff89b64ea15e424d1b0db4a22145fccf5ec2ff2e7b8af0fa35e2ac8975986f ;;
+        checksum=5d02693175e5afd9af5f10e3e4976d6e9249dc39a90eb17d23fa5f54b125ccc5 ;;
     *) echo "Unsupported labwc library ABI" >&2; exit 1 ;;
 esac
 installed=$(pkg-config --modversion "wlroots-$abi")
@@ -36,8 +36,9 @@ fi
 mkdir -p -- "$1"
 output=$(CDPATH= cd -- "$1" && pwd)
 archive="$output/wlroots-$version.tar.gz"
+# The published release file. GitLab makes /archive/ files on request, and their bytes can change.
 curl --fail --location --output "$archive" \
-    "https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/$version/wlroots-$version.tar.gz"
+    "https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/$version/downloads/wlroots-$version.tar.gz"
 printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check -
 tar -xzf "$archive" -C "$output"
 patch --fuzz=0 -d "$output/wlroots-$version" -p1 < "$repository/runtime/patches/wlroots-map-at-associate.patch"

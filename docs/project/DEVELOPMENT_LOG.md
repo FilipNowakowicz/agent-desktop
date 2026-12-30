@@ -5,6 +5,15 @@ verbatim in [log/2026-10.md](log/2026-10.md). The older narrative of the
 [project plan](PROJECT_PLAN.md) is in
 [archive/PROJECT_PLAN-history.md](archive/PROJECT_PLAN-history.md).
 
+## 2026-12-30 — The wlroots source comes from the release file
+
+The Fedora job of the 0.2.4 checks (run 52829407584) failed at the checksum of the wlroots 0.19.3
+source. GitLab now serves its `/archive/` files as bzip2 under the same `.tar.gz` name. The code is
+the same: recompressed with gzip, both versions give the old checksums, and the files equal those of
+the release downloads. The script now uses these, with their own checksums.
+
+Validation: the full Checks matrix on the release branch, see the pull request.
+
 ## 2026-12-27 — A dialog that opens before the connection
 
 Leaving dialogs open for the bridge to answer (below) relies on Firefox's events, which tell only
